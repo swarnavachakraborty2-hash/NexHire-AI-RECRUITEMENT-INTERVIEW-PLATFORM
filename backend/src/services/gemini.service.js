@@ -15,6 +15,9 @@ const interviewQuestionsSchema = z.object({
 });
 
 
+const interviewReportSchema = z.object({})
+
+
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
@@ -66,5 +69,8 @@ Requirements for the output:
     return parsedData.questions
 }
 
+const generateInterviewReport = async () => {
+    return
+}
 
-export default generateInterviewQuestions
+export default { generateInterviewQuestions, generateInterviewReport }

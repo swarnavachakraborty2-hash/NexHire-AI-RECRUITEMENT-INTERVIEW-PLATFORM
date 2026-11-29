@@ -13,7 +13,7 @@ const interviewSessionSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        default: "pending",
+        default: ["in_progress", "completed", "abandoned"],
         trim: true
     },
     currentQuestionIndex: {
@@ -26,7 +26,8 @@ const interviewSessionSchema = new mongoose.Schema({
         }
     },
     startedAt: {
-        type: Date
+        type: Date,
+        default: Date.now()
     },
     completedAt: {
         type: Date

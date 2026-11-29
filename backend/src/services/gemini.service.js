@@ -14,10 +14,6 @@ const interviewQuestionsSchema = z.object({
     }))
 });
 
-
-const interviewReportSchema = z.object({})
-
-
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });

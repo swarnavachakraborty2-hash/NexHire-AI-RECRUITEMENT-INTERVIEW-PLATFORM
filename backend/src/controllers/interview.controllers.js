@@ -5,17 +5,19 @@ import uploadFile from "../utils/cloudinary.js";
 import companyModel from "../models/company.model.js";
 import companyMemberModel from "../models/companyMember.model.js";
 import aiServices from "../services/gemini.service.js";
-import mongoose from "mongoose";
 import interviewService from "../services/interview.service.js";
 import interviewQuestionModel from "../models/interviewQuestion.model.js"
+import interviewModel from "../models/interview.model.js";
+import interviewSessionModel from "../models/interviewSession.model.js";
+import answerModel from "../models/answer.model.js";
 
 
 
 const createPracticeInterview = asyncHandler(async function (req, res) {
 
     const { title, interviewType, difficulty, duration, answerModes, topics } = req.body
-    if (!(title || interviewType || difficulty || duration)) {
-        throw new apiError(400, "please provide the required fileds")
+    if (!title || !interviewType || !difficulty || !duration) {
+        throw new apiError(400, "Please provide all required fields: title, interviewType, difficulty, and duration");
     }
     const userId = req.user._id
 
@@ -27,7 +29,7 @@ const createPracticeInterview = asyncHandler(async function (req, res) {
         duration,
         mode: "practice",
         answerModes: answerModes ? answerModes : [],
-        status: "ready"
+        status: "draft"
     })
     if (!createdInterview) {
         throw new apiError(400, "could'nt create interview")
@@ -38,7 +40,7 @@ const createPracticeInterview = asyncHandler(async function (req, res) {
         throw new apiError(400, "could'nt generate interview questions")
     }
 
-    const interviewQuestions = generatedQuestions?.map(async (question) => await interviewQuestionModel.create({
+    const QuestionsToInsert = generatedQuestions.map({
         interviewId: createdInterview._id,
         questionNumber: question.questionNumber,
         questionText: question.questionText.trim(),
@@ -47,7 +49,8 @@ const createPracticeInterview = asyncHandler(async function (req, res) {
         timeLimit: question.timeLimit,
         starterCode: question.starterCode,
         testCases: question.testCases
-    }))
+    })
+    const interviewQuestions = await interviewQuestionModel.insertMany(QuestionsToInsert)
 
     if (!interviewQuestions || interviewQuestions.length === 0) {
         throw new apiError(400, "could'nt create questions")
@@ -59,4 +62,99 @@ const createPracticeInterview = asyncHandler(async function (req, res) {
 })
 
 
-export default { createPracticeInterview }
+const getAllPracticeInterviews = asyncHandler(async function (req, res) {
+    const candidateId = req.user._id
+    const interviews = await interviewModel.find({ candidateId, mode: "practice" })
+
+    if (!interviews) {
+        throw new apiError(400, "no practice interviews created yet")
+    }
+
+    return res.status(200).json(
+        new apiResponse(200, "interviews detched successfully", interviews)
+    )
+})
+
+
+const startPracticeSession = asyncHandler(async function (req, res) {
+
+    const { interviewId } = req.params
+    const candidateId = req.user._id
+
+    const interview = await interviewModel.findById(interviewId)
+    if (!interview) {
+        throw new apiError(400, "interview not found")
+    }
+
+    let session = null
+    session = await interviewSessionModel.findOne({
+        interviewId,
+        candidateId,
+        status: "in_progress",
+    })
+    if (!session) {
+        session = await interviewSessionModel.create({
+            interviewId,
+            candidateId,
+            status: "in_progress",
+            currentQuestionIndex: 0,
+            startedAt: new Date()
+        })
+    }
+
+    const questions = await interviewQuestionModel.find({ interviewId }).sort({ questionNumber: 1 })
+
+    return res.status(200).json(
+        new apiResponse(200, "session started successfully", { session, questions, interview })
+    )
+})
+
+
+const submitAnswer = asyncHandler(async function (req, res) {
+
+    const { sessionId, questionId } = req.params
+    const candidateId = req.user._id
+    const { answerType, videoStorageUrl, audioTranscript, writtenText, submittedCode, codeLanguage } = req.body
+
+    const session = await interviewSessionModel.findOne({ sessionId })
+
+    if (!session) {
+        throw new apiError(400, "could not find active session")
+    }
+
+    const alreadyAnswered = await answerModel.findOne({ sessionId, candidateId, questionId })
+    if (alreadyAnswered) {
+        throw new apiError(400, "you have already answered to this question")
+    }
+
+    const savedAnswer = await answerModel.create({
+        sessionId,
+        questionId,
+        candidateId,
+        answerType: answerType || "written",
+        videoStorageUrl: videoStorageUrl || "",
+        writtenText: writtenText || "",
+        audioTranscript: audioTranscript || "",
+        submittedCode: submittedCode || "",
+        codeLanguage: codeLanguage || "javascript",
+        submittedAt: new Date()
+    });
+
+    if (!savedAnswer) {
+        throw new apiError(400, "could not submit answer")
+    }
+
+    session.currentQuestionIndex += 1
+    await session.save()
+
+    const totalQuestions = await interviewQuestionModel.countDocuments({ interviewId: session.interviewId })
+    const isLastQuestion = session.currentQuestionIndex >= totalQuestions
+
+    return res.status(200).json(
+        new apiResponse(200, "answer submitted successfully", { answer: savedAnswer, NextQuestionNumber: session.currentQuestionIndex, isLastQuestion })
+    )
+})
+
+
+
+export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer }

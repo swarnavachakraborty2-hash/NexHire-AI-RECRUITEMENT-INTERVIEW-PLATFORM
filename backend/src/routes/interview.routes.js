@@ -7,5 +7,8 @@ import interviewControllers from "../controllers/interview.controllers.js";
 const route = express.Router();
 
 route.post("/practice/create-interview", authMiddleware, interviewControllers.createPracticeInterview)
+route.get("/practice/interviews", authMiddleware, interviewControllers.getAllPracticeInterviews)
+route.post("/practice/:interviewId/start", authMiddleware, interviewControllers.startPracticeSession)
+route.post("/practice/:sessionId/submit-answer/:questionId", authMiddleware, interviewControllers.submitAnswer)
 
 export default route

@@ -53,6 +53,10 @@ const evaluationSchema = new mongoose.Schema({
         type: String,
         trim: true
     },
+    feedBackSummary: {
+        type: String,
+        trim: true
+    },
     recruiterDecision: {
         type: String,
         trim: true

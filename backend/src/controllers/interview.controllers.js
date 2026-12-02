@@ -105,10 +105,19 @@ const startPracticeSession = asyncHandler(async function (req, res) {
         })
     }
 
-    const questions = await interviewQuestionModel.find({ interviewId }).sort({ questionNumber: 1 })
+    const allQuestions = await interviewQuestionModel.find({ interviewId }).sort({ questionNumber: 1 })
+    const existingAnswers = await answerModel.find({ sessionId: session._id, candidateId }).select("questionId")
+    const answeredIds = new Set(existingAnswers.map((a) => a.questionId.toString()))
+    const questions = allQuestions.filter((q) => !answeredIds.has(q._id.toString()))
 
     return res.status(200).json(
-        new apiResponse(200, "session started successfully", { session, questions, interview })
+        new apiResponse(200, "session started successfully", {
+            session,
+            questions,
+            interview,
+            totalQuestions: allQuestions.length,
+            answeredCount: answeredIds.size
+        })
     )
 })
 
@@ -168,7 +177,14 @@ const getInterviewReport = asyncHandler(async function (req, res) {
     const { interviewId, sessionId } = req.params
     const candidateId = req.user._id
 
-    const questions = await interviewQuestionModel.find({ interviewId })
+    const existingEvaluation = await evaluationModel.findOne({ sessionId, candidateId })
+    if (existingEvaluation) {
+        return res.status(200).json(
+            new apiResponse(200, "practice interview report is ready", existingEvaluation)
+        )
+    }
+
+    const questions = await interviewQuestionModel.find({ interviewId }).sort({ questionNumber: 1 })
     const answers = await answerModel.find({ sessionId })
 
     const questionAndAnswers = questions.map((q) => {
@@ -191,6 +207,11 @@ const getInterviewReport = asyncHandler(async function (req, res) {
     const interview = await interviewModel.findOne({ _id: interviewId })
     interview.status = "completed"
     await interview.save()
+
+    await interviewSessionModel.findOneAndUpdate(
+        { _id: sessionId, candidateId },
+        { $set: { status: "completed", completedAt: new Date() } }
+    )
 
     const report = await aiServices.generateInterviewReport({
         interviewTitle: interview.title,
@@ -223,5 +244,53 @@ const getInterviewReport = asyncHandler(async function (req, res) {
 })
 
 
+const getPracticeResultByInterviewId = asyncHandler(async function (req, res) {
+    const { interviewId } = req.params
+    const candidateId = req.user._id
 
-export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport }
+    const interview = await interviewModel.findOne({ _id: interviewId, candidateId })
+    if (!interview) {
+        throw new apiError(404, "interview not found")
+    }
+
+    const evaluation = await evaluationModel
+        .findOne({ interviewId, candidateId })
+        .sort({ createdAt: -1 })
+
+    if (!evaluation) {
+        throw new apiError(404, "interview report not found yet")
+    }
+
+    const questions = await interviewQuestionModel.find({ interviewId }).sort({ questionNumber: 1 })
+    const answers = await answerModel.find({ sessionId: evaluation.sessionId, candidateId })
+    const answersMap = new Map(answers.map((a) => [a.questionId.toString(), a]))
+
+    const qaBreakdown = questions.map((q) => {
+        const ans = answersMap.get(q._id.toString())
+        return {
+            _id: q._id,
+            questionNumber: q.questionNumber,
+            questionText: q.questionText,
+            type: q.type,
+            answerType: q.answerType,
+            expectedTopics: q.expectedTopics || [],
+            candidateAnswer: ans
+                ? (ans.submittedCode || ans.audioTranscript || ans.writtenText || ans.videoStorageUrl || "Unanswered")
+                : "Unanswered",
+            isCode: Boolean(ans?.submittedCode),
+            codeLanguage: ans?.codeLanguage || "javascript"
+        }
+    })
+
+    return res.status(200).json(
+        new apiResponse(200, "practice interview report fetched successfully", {
+            interview,
+            evaluation,
+            qaBreakdown
+        })
+    )
+})
+
+
+
+export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport, getPracticeResultByInterviewId }

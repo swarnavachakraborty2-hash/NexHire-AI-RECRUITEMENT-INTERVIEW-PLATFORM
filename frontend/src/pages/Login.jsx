@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import api from '../api/axios'
+import api, { asyncHandler } from '../api/axios'
 import { SetAccessToken } from '../api/memory.tokenStore.js'
 
 export default function Login() {
@@ -14,6 +14,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [isUnverified, setIsUnverified] = useState(false)
+  const [user, setUser] = useState(null)
 
   const handleInputChange = (e) => {
     const { name, value } = e.target
@@ -21,6 +22,40 @@ export default function Login() {
     setError('')
     setIsUnverified(false)
   }
+
+  useEffect(() => {
+    let isMounted = true
+    const fetchCurrUser = asyncHandler(async function () {
+      setLoading(true)
+      const res = await api.get('/user/get-curr-user')
+
+      if (isMounted && res?.data?.data?.user) {
+        const currentUser = res.data.data.user
+        setUser(currentUser)
+
+        if (currentUser.role === 'Candidate') {
+          navigate('/candidate/home')
+        } else if (currentUser.role === 'Recruiter') {
+          navigate('/recruiter/home')
+        }
+      }
+    })
+  
+    try {
+    fetchCurrUser()
+    }
+    catch {
+      if (isMounted) setLoading(false)
+      navigate("/")
+    }
+    finally {
+      setLoading(false)
+    }
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault()
@@ -51,10 +86,6 @@ export default function Login() {
         if (accessToken) {
           SetAccessToken(accessToken)//save token to memory
         }
-        if (user) {
-          localStorage.setItem('currentUser', JSON.stringify(user))
-        }
-
         // Role-based redirection
         if (user?.role === 'Candidate') {
           navigate('/candidate/home')

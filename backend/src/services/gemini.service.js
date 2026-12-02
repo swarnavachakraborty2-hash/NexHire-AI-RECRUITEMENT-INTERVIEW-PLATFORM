@@ -7,6 +7,7 @@ const interviewQuestionsSchema = z.object({
         questionNumber: z.number().int(),
         questionText: z.string(),
         type: z.enum(["verbal", "technical", "behavioral", "System Design"]),
+        answerType: z.enum(["audio", "text", "video", "coding"]),
         expectedTopics: z.array(z.string()),
         timeLimit: z.number().int(),
         starterCode: z.string().default(""),
@@ -57,10 +58,11 @@ Requirements for the output:
    - "questionNumber": (Integer starting from 1)
    - "questionText": (Clear, professional question directed at the candidate)
    - "type": (One of: "verbal", "technical", "behavioral", "System Design")
+   - "answerType": (One of: "audio", "text", "video", "coding" — choose the best answer format for the question, e.g. "coding" for algorithm/implementation problems, "audio" or "text" for conceptual/behavioral/system design questions)
    - "expectedTopics": (Array of 3-5 key concepts, keywords, or points the candidate should mention in a great answer)
    - "timeLimit": (Integer in seconds allocated for answering, e.g. 120, 180, 240)
-   - "starterCode": (String with boilerplate code if type is "coding", otherwise empty string "")
-   - "testCases": (String describing example input/output if type is "coding", otherwise empty string "")
+   - "starterCode": (String with boilerplate code if answerType is "coding", otherwise empty string "")
+   - "testCases": (String describing example input/output if answerType is "coding", otherwise empty string "")
 `;
 
     const interaction = await ai.interactions.create({

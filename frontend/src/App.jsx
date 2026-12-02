@@ -13,6 +13,8 @@ import CandidatePractice from './pages/Candidate.practice'
 import CandidateJob from './pages/Candidate.job'
 import RecruiterJob from './pages/Recruiter.job'
 import RecruiterProfile from './pages/Recruiter.profile'
+import CandidatePracticeSession from './pages/Candidate.practice.session'
+import CandidatePracticeResult from './pages/Candidate.practice.result'
 
 function App() {
   return (
@@ -36,6 +38,8 @@ function App() {
           <Route path="/candidate/interviews" element={<CandidateInterviews />} />
         </Route>
         <Route path="/candidate/practice" element={<CandidatePractice />} />
+        <Route path="/candidate/practice/session/:interviewId" element={<CandidatePracticeSession />} />
+        <Route path="/candidate/practice/result/:interviewId" element={<CandidatePracticeResult />} />
         <Route path="/candidate/profile" element={<CandidateProfile />} />
         <Route path="/candidate/job/:id" element={<CandidateJob />} />
         {/* Fallback route */}

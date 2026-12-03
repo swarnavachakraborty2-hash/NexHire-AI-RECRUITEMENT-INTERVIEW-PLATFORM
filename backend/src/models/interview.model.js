@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 
 const interviewSchema = new mongoose.Schema({
-    // Practice interviews do not require a company or job.
     companyId: {//optional
         type: mongoose.Schema.Types.ObjectId,
         ref: "Company",
@@ -9,13 +8,11 @@ const interviewSchema = new mongoose.Schema({
     },
     jobId: {//optional
         type: mongoose.Schema.Types.ObjectId,
-        ref: "Job",
-        required: function () { return this.mode === "recruitment"; }
+        ref: "Job"
     },
     candidateId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
-        required: function () { return this.mode === "practice"; }
+        ref: "User"
     },
     title: {
         type: String,
@@ -27,10 +24,11 @@ const interviewSchema = new mongoose.Schema({
         enum: ["recruitment", "practice"],
         required: true
     },
-    interviewType: {
+    interviewType: {//behavioral, communication, technical etc
         type: String,
         required: true,
-        trim: true
+        trim: true,
+        enum: ["verbal", "technical", "behavioral", "communicational", "situational", "competency-based", "strengths-based", "brain-teasers"]
     },
     difficulty: {
         type: String,

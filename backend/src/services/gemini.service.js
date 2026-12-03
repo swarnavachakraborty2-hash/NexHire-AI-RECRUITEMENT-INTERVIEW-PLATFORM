@@ -6,7 +6,8 @@ const interviewQuestionsSchema = z.object({
     questions: z.array(z.object({
         questionNumber: z.number().int(),
         questionText: z.string(),
-        type: z.enum(["verbal", "technical", "behavioral", "System Design"]),
+        type: z.enum(["standard", "technical", "behavioral", "communicational", "situational", "competency-based", "strengths-based", "brain-teasers"]),
+        actualAnswer: z.string().describe("the actual correct answer of the question or how an answer should be"),
         answerType: z.enum(["audio", "text", "video", "coding"]),
         expectedTopics: z.array(z.string()),
         timeLimit: z.number().int(),
@@ -33,9 +34,11 @@ const ai = new GoogleGenAI({
 
 
 const generateInterviewQuestions = async ({
+    name,
     title,
     interviewType,
     difficulty,
+    answerModes,
     duration,
     topics
 }) => {
@@ -44,7 +47,7 @@ const generateInterviewQuestions = async ({
     const prompt = `
 You are an expert technical interviewer conducting a mock interview for the NexHire AI recruitment platform.
 
-Generate exactly ${count} interview questions based on the following specifications:
+Generate 2-3 introductional "standard" type questions and exactly ${count} interview questions based on the following specifications:
 - Role / Job Title: ${title}
 - Interview Category: ${interviewType}
 - Target Seniority / Difficulty: ${difficulty}
@@ -52,14 +55,15 @@ ${topics && topics.length ? `- Core Focus Topics: ${topics.join(", ")}` : ""}
 - Total Session Duration: ${duration} minutes
 
 Requirements for the output:
-1. Progress logically: Start with a warm-up/conceptual question, move into deeper technical/scenario questions, and finish with a problem-solving question.
+1. Progress logically: Start with 2-3 basic (standard) type questions(ex: introductional questions: "hello ${name}! tell us about yourself"), then move into deeper technical/other scenario questions depending on the interview category, and finish with a problem-solving question.
 2. Return ONLY a valid JSON array of objects. Do not include markdown code fences, backticks, or explanatory text.
 3. Each question object in the array MUST contain the following exact keys:
    - "questionNumber": (Integer starting from 1)
    - "questionText": (Clear, professional question directed at the candidate)
-   - "type": (One of: "verbal", "technical", "behavioral", "System Design")
-   - "answerType": (One of: "audio", "text", "video", "coding" — choose the best answer format for the question, e.g. "coding" for algorithm/implementation problems, "audio" or "text" for conceptual/behavioral/system design questions)
+   - "type": (One of: "standard", "technical", "behavioral", "communicational", "situational", "competency-based", "strengths-based" and "brain-teasers")
+   - "answerType": (One of: "audio", "text", "video", "coding" — choose the best answer format for the question, e.g. "coding" for algorithm/implementation problems, "audio"/"text" for conceptual/behavioral/communicational/situational/competency-based/strengths-based/brain-teasers questions, ${answerModes && answerModes.length ? `do not generate a question with answer type that is not included in ${answerModes}` : ""})
    - "expectedTopics": (Array of 3-5 key concepts, keywords, or points the candidate should mention in a great answer)
+   - "actualAnswer": (provide the actual correct intended answer of the question)
    - "timeLimit": (Integer in seconds allocated for answering, e.g. 120, 180, 240)
    - "starterCode": (String with boilerplate code if answerType is "coding", otherwise empty string "")
    - "testCases": (String describing example input/output if answerType is "coding", otherwise empty string "")

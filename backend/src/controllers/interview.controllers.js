@@ -46,6 +46,7 @@ const createPracticeInterview = asyncHandler(async function (req, res) {
         questionNumber: question.questionNumber,
         questionText: question.questionText.trim(),
         type: question.type,
+        answerType: question.answerType,
         expectedTopics: question.expectedTopics,
         timeLimit: question.timeLimit,
         starterCode: question.starterCode,

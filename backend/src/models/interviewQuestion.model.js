@@ -25,10 +25,15 @@ const interviewQuestionSchema = new mongoose.Schema({
         required: true,
         trim: true
     },
+    actualAnswer: {
+        type: String,
+        required: true,
+        trim: true
+    },
     answerType: {
-         type: String,
-         required: true,
-         trim: true
+        type: String,
+        required: true,
+        trim: true
     },
     expectedTopics: {
         type: [String],

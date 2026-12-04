@@ -255,4 +255,58 @@ const getInterviewReport = asyncHandler(async function (req, res) {
 })
 
 
-export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport }
+const createJobInterview = asyncHandler(async function (req, res) {
+    const { jobId, companyId } = req.params
+    const { title, interviewType, difficulty, duration, answerModes, topics, time } = req.body
+    if (!title || !interviewType || !difficulty || !duration) {
+        throw new apiError(400, "Please provide all required fields: title, interviewType, difficulty, and duration");
+    }
+    const userId = req.user._id
+    const user = await userModel.findById(userId).select("name")
+
+    const createdInterview = await interviewService.createPracticeInterview({
+        jobId,
+        companyId,
+        candidateId: userId,
+        title,
+        interviewType,
+        difficulty,
+        duration,
+        mode: "practice",
+        answerModes: answerModes ? answerModes : [],
+        status: "draft",
+    })
+    if (!createdInterview) {
+        throw new apiError(400, "could'nt create interview")
+    }
+
+    const generatedQuestions = await aiServices.generateInterviewQuestions({ name: user.name, title, interviewType, difficulty, answerModes: answerModes ? answerModes : [], duration, topics: topics ? topics : "" })
+    if (!generatedQuestions || generatedQuestions.length == 0) {
+        throw new apiError(400, "could'nt generate interview questions")
+    }
+
+    const QuestionsToInsert = generatedQuestions.map((question) => ({
+        interviewId: createdInterview._id,
+        questionNumber: question.questionNumber,
+        questionText: question.questionText.trim(),
+        type: question.type,
+        answerType: question.answerType,
+        actualAnswer: question.actualAnswer,
+        expectedTopics: question.expectedTopics,
+        timeLimit: question.timeLimit,
+        starterCode: question.starterCode,
+        testCases: question.testCases
+    }))
+    const interviewQuestions = await interviewQuestionModel.insertMany(QuestionsToInsert)
+
+    if (!interviewQuestions || interviewQuestions.length === 0) {
+        throw new apiError(400, "could'nt create questions")
+    }
+
+    return res.status(201).json(
+        new apiResponse(201, "practice interview created successfully", createdInterview)
+    )
+})
+
+
+export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport, createJobInterview }

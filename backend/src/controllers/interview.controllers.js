@@ -12,6 +12,7 @@ import interviewSessionModel from "../models/interviewSession.model.js";
 import answerModel from "../models/answer.model.js";
 import evaluationModel from "../models/evaluation.model.js";
 import userModel from "../models/user.model.js";
+import { date } from "zod";
 
 
 
@@ -263,6 +264,7 @@ const createJobInterview = asyncHandler(async function (req, res) {
     }
     const userId = req.user._id
     const user = await userModel.findById(userId).select("name")
+    
 
     const createdInterview = await interviewService.createPracticeInterview({
         jobId,
@@ -272,9 +274,10 @@ const createJobInterview = asyncHandler(async function (req, res) {
         interviewType,
         difficulty,
         duration,
-        mode: "practice",
+        mode: "recruitment",
         answerModes: answerModes ? answerModes : [],
         status: "draft",
+        scheduledAt: new Date(time)
     })
     if (!createdInterview) {
         throw new apiError(400, "could'nt create interview")
@@ -295,8 +298,7 @@ const createJobInterview = asyncHandler(async function (req, res) {
         expectedTopics: question.expectedTopics,
         timeLimit: question.timeLimit,
         starterCode: question.starterCode,
-        testCases: question.testCases,
-        scheduledAt: time
+        testCases: question.testCases
     }))
     const interviewQuestions = await interviewQuestionModel.insertMany(QuestionsToInsert)
 

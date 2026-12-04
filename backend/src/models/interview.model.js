@@ -48,9 +48,6 @@ const interviewSchema = new mongoose.Schema({
         default: "draft",
         enum: ["draft", "active", "completed"],
         trim: true
-    },
-    scheduledAt: {//optional
-        type: Date
     }
 }, {
     timestamps: true

@@ -51,8 +51,20 @@ function CandidatePractice() {
   const [interviews, setInterviews] = useState([])
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('all')
-  const [searchQuery, setSearchQuery] = useState('')
+
+  //interview creation form
+  const [isCreating, setIsCreating] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [createError, setCreateError] = useState('')
+  const [title, setTitle] = useState('')
+  const [topics, setTopics] = useState('')
+  const [interviewType, setInterviewType] = useState('technical')
+  const [difficulty, setDifficulty] = useState('Mid-Level')
+  const [duration, setDuration] = useState(15)
+  const [answerModes, setAnswerModes] = useState([])
+
   const navigate = useNavigate()
+
 
   useEffect(() => {
     let isMounted = true
@@ -100,10 +112,59 @@ function CandidatePractice() {
   const filteredInterviews = interviews.filter((item) => {
     const normalizedStatus = (item.status || 'draft').toLowerCase()
     if (statusFilter !== 'all' && normalizedStatus !== statusFilter) return false
-
-
     return true
   })
+
+
+  const toggleAnswerMode = (mode) => {
+    setAnswerModes((prev) =>
+      prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]
+    )
+  }
+
+  const resetCreateForm = () => {
+    setTitle('')
+    setInterviewType('technical')
+    setDifficulty('Mid-Level')
+    setDuration(15)
+    setAnswerModes([])
+    setTopics('')
+    setCreateError('')
+  }
+
+  const onCreateInterview = async (e) => {
+    e.preventDefault()
+    if (!title.trim() || !interviewType || !difficulty || !duration || Number(duration) < 1) {
+      setCreateError('Please fill in all required fields.')
+      return
+    }
+
+    setSubmitting(true)
+    setCreateError('')
+    try {
+      await asyncHandler(async () => {
+        const res = await api.post('/interview/practice/create-interview', {
+          title: title.trim(),
+          interviewType,
+          difficulty,
+          duration: Number(duration),
+          answerModes: answerModes.length ? answerModes : [],
+          topics: topics.trim(),
+        })
+        if (res?.data?.data) {
+          setInterviews((prev) => [res.data.data, ...prev])
+          setIsCreating(false)
+          resetCreateForm()
+        }
+      })
+    } catch (error) {
+      const msg = error?.response?.data?.message || error?.message || 'Could not create interview'
+      setCreateError(msg)
+      console.log('could not create interview:: ', msg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#fdeaea] font-sans pb-16">
@@ -129,7 +190,10 @@ function CandidatePractice() {
               </div>
 
               <button
-                onClick={() => navigate('/candidate/practice/create')}
+                onClick={() => {
+                  resetCreateForm()
+                  setIsCreating(true)
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shadow-sm"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -191,19 +255,17 @@ function CandidatePractice() {
               <button
                 key={tab.id}
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-                  statusFilter === tab.id
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'text-slate-600 hover:bg-[#fdeaea]/70 hover:text-slate-900'
-                }`}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${statusFilter === tab.id
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-[#fdeaea]/70 hover:text-slate-900'
+                  }`}
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    statusFilter === tab.id
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-[#fdeaea] text-rose-600'
-                  }`}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusFilter === tab.id
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-[#fdeaea] text-rose-600'
+                    }`}
                 >
                   {tab.count}
                 </span>
@@ -211,7 +273,7 @@ function CandidatePractice() {
             ))}
           </div>
 
-          
+
         </div>
 
         {/* ── Interviews Grid ────────────────────────────────────────────────── */}
@@ -257,10 +319,10 @@ function CandidatePractice() {
               const statusCfg = getStatusConfig(interview.status)
               const formattedDate = interview.createdAt
                 ? new Date(interview.createdAt).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })
                 : 'Recently created'
 
               return (
@@ -367,6 +429,179 @@ function CandidatePractice() {
           </div>
         )}
       </main>
+
+      {/* ── Create Practice Interview Modal ────────────────────────────────── */}
+      {isCreating && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => !submitting && setIsCreating(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#f7d6d6] shadow-xl w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-extrabold">Create AI Practice Interview</h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Configure your session and let AI generate tailored questions.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setIsCreating(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={onCreateInterview} className="p-5 sm:p-6 space-y-4">
+              {createError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {createError}
+                </div>
+              )}
+
+              {/* Title (Required) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Interview Title <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Full Stack MERN Developer"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm text-slate-800 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-500/15"
+                />
+              </div>
+
+              {/* Interview Type & Difficulty (Required) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Interview Type <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    required
+                    value={interviewType}
+                    onChange={(e) => setInterviewType(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm text-slate-800 outline-none focus:border-rose-400"
+                  >
+                    <option value="technical">Technical</option>
+                    <option value="verbal">Verbal</option>
+                    <option value="behavioral">Behavioral</option>
+                    <option value="communicational">Communicational</option>
+                    <option value="situational">Situational</option>
+                    <option value="competency-based">Competency-Based</option>
+                    <option value="strengths-based">Strengths-Based</option>
+                    <option value="brain-teasers">Brain-Teasers</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Difficulty <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    required
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm text-slate-800 outline-none focus:border-rose-400"
+                  >
+                    <option value="Junior">Junior</option>
+                    <option value="Mid-Level">Mid-Level</option>
+                    <option value="Senior">Senior</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Duration (Required) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Duration (minutes) <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={120}
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  placeholder="e.g. 15"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm text-slate-800 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-500/15"
+                />
+              </div>
+
+              {/* Answer Modes (Optional multi-select) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Answer Modes <span className="text-slate-400 font-normal">(Optional — select one or more)</span>
+                </label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {['audio', 'text', 'coding'].map((mode) => {
+                    const selected = answerModes.includes(mode)
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => toggleAnswerMode(mode)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold border capitalize transition cursor-pointer ${
+                          selected
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                            : 'bg-[#fff9f9] text-slate-600 border-[#f7d6d6] hover:border-rose-300'
+                        }`}
+                      >
+                        {selected ? `✓ ${mode}` : mode}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Topics (Optional string) */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Topics <span className="text-slate-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={topics}
+                  onChange={(e) => setTopics(e.target.value)}
+                  placeholder="e.g. React Hooks, Node.js, MongoDB"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm text-slate-800 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-500/15"
+                />
+              </div>
+
+              {/* Footer Actions */}
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setIsCreating(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shadow-sm"
+                >
+                  {submitting ? 'Generating Questions...' : 'Create'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

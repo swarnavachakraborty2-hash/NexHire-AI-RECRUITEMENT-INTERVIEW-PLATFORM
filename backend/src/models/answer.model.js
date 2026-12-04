@@ -24,7 +24,7 @@ const answerSchema = new mongoose.Schema({
     videoStorageUrl: {
         type: String,
         trim: true
-    },
+    },//next version update
     audioTranscript: {
         type: String
     },
@@ -33,10 +33,6 @@ const answerSchema = new mongoose.Schema({
     },
     submittedCode: {
         type: String
-    },
-    codeLanguage: {
-        type: String,
-        trim: true
     },
     submittedAt: {
         type: Date,

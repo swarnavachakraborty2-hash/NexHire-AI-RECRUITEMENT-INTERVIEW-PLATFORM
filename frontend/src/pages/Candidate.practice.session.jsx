@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios'
+import AiInterviewerAvatar from '../components/AiInterviewerAvatar'
+import VoiceInputButton from '../components/VoiceInputButton'
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, totalSeconds)
@@ -8,52 +10,6 @@ function formatClock(totalSeconds) {
   const mins = Math.floor((safe % 3600) / 60)
   const secs = safe % 60
   return [hrs, mins, secs].map((v) => String(v).padStart(2, '0')).join(':')
-}
-
-function AiAvatar({ isSpeaking, mouthFrame }) {
-  const mouthPaths = [
-    'M 82 118 Q 100 125 118 118', // 0: neutral smile
-    'M 84 118 Q 100 129 116 118 Q 100 122 84 118 Z', // 1: small open
-    'M 82 116 Q 100 136 118 116 Q 100 124 82 116 Z', // 2: wide open
-    'M 90 118 A 10 8 0 1 0 110 118 A 10 8 0 1 0 90 118 Z', // 3: rounded "O"
-  ]
-
-  return (
-    <div className="relative flex items-center justify-center">
-      {/* Speaking pulse ring */}
-      {isSpeaking && (
-        <span className="absolute w-44 h-44 rounded-full border-2 border-rose-500/60 animate-ping" />
-      )}
-      <div
-        className={`relative w-40 h-40 rounded-full bg-slate-800 border-2 flex items-center justify-center shadow-lg transition-colors ${
-          isSpeaking ? 'border-rose-500' : 'border-slate-700'
-        }`}
-      >
-        <svg viewBox="0 0 200 200" className="w-36 h-36">
-          {/* Head */}
-          <circle cx="100" cy="96" r="56" fill="#1e293b" stroke="#475569" strokeWidth="3" />
-          {/* Headset band */}
-          <path d="M 42 96 A 58 58 0 0 1 158 96" fill="none" stroke="#e11d48" strokeWidth="5" strokeLinecap="round" />
-          <rect x="36" y="84" width="12" height="28" rx="6" fill="#e11d48" />
-          <rect x="152" y="84" width="12" height="28" rx="6" fill="#e11d48" />
-          {/* Eyes */}
-          <circle cx="80" cy="86" r="6" fill="#f8fafc" />
-          <circle cx="120" cy="86" r="6" fill="#f8fafc" />
-          <circle cx="81" cy="86" r="2.5" fill="#e11d48" />
-          <circle cx="121" cy="86" r="2.5" fill="#e11d48" />
-          {/* Lip-sync mouth */}
-          <path
-            d={mouthPaths[isSpeaking ? mouthFrame : 0]}
-            fill={isSpeaking && mouthFrame > 0 ? '#fb7185' : 'none'}
-            stroke="#f8fafc"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </div>
-    </div>
-  )
 }
 
 function CandidatePracticeSession() {
@@ -64,31 +20,15 @@ function CandidatePracticeSession() {
   const [session, setSession] = useState(null)
   const [questions, setQuestions] = useState([])
   const [currentIndex, setCurrentIndex] = useState(0)
-  const [totalQuestions, setTotalQuestions] = useState(0)
-  const [answeredCount, setAnsweredCount] = useState(0)
 
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [evaluating, setEvaluating] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
 
-  // Timer state (seconds)
   const [timeLeft, setTimeLeft] = useState(null)
-
-  // Candidate input state
   const [textAnswer, setTextAnswer] = useState('')
   const [codeAnswer, setCodeAnswer] = useState('')
-  const [codeLanguage, setCodeLanguage] = useState('javascript')
-
-  // Speech-to-Text (Mic) state
-  const [isRecording, setIsRecording] = useState(false)
-  const recognitionRef = useRef(null)
-
-  // TTS & Lip-sync state
-  const [isSpeaking, setIsSpeaking] = useState(false)
-  const [isMuted, setIsMuted] = useState(false)
-  const [mouthFrame, setMouthFrame] = useState(0)
-  const spokenQuestionIdsRef = useRef(new Set())
   const hasAutoFinishedRef = useRef(false)
 
   const currentQuestion = questions[currentIndex] || null
@@ -109,18 +49,13 @@ function CandidatePracticeSession() {
           const data = res?.data?.data
           if (isMounted && data) {
             const loadedQuestions = data.questions || []
+            const idx = data.session?.currentQuestionIndex || 0
             setInterview(data.interview || null)
             setSession(data.session || null)
             setQuestions(loadedQuestions)
-            setTotalQuestions(data.totalQuestions ?? loadedQuestions.length)
-            setAnsweredCount(data.answeredCount ?? 0)
-            setCurrentIndex(0)
+            setCurrentIndex(idx)
             setTimeLeft((data.interview?.duration || 20) * 60)
-
-            const firstQ = loadedQuestions[0]
-            if (firstQ?.starterCode) {
-              setCodeAnswer(firstQ.starterCode)
-            }
+            setCodeAnswer(loadedQuestions[idx]?.starterCode || '')
           }
         })
       } catch (err) {
@@ -135,8 +70,6 @@ function CandidatePracticeSession() {
     if (interviewId) fetchPracticeQuestions()
     return () => {
       isMounted = false
-      window.speechSynthesis?.cancel()
-      recognitionRef.current?.stop()
     }
   }, [interviewId])
 
@@ -144,13 +77,10 @@ function CandidatePracticeSession() {
   const handleFinishInterview = useCallback(async () => {
     if (!session?._id || evaluating) return
     setEvaluating(true)
-    window.speechSynthesis?.cancel()
-    recognitionRef.current?.stop()
-    setIsRecording(false)
 
     try {
       await asyncHandler(async () => {
-        await api.post(`/interview/practice/result/${interviewId}/${session._id}`, {})
+        await api.post(`/interview/practice/result/${interviewId}`, {})
       })
       navigate(`/candidate/practice/result/${interviewId}`)
     } catch (err) {
@@ -178,119 +108,28 @@ function CandidatePracticeSession() {
     return () => clearInterval(timer)
   }, [loading, evaluating, timeLeft, session, handleFinishInterview])
 
-  // 4. Text-to-Speech (speaks questionText once per question with lip-sync)
-  const speakQuestion = useCallback((text) => {
-    if (!text || isMuted || typeof window === 'undefined' || !window.speechSynthesis) return
-
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.rate = 1
-    utterance.pitch = 1
-
-    utterance.onstart = () => {
-      setIsSpeaking(true)
-      setMouthFrame(1)
-    }
-    utterance.onboundary = () => {
-      setMouthFrame((prev) => (prev % 3) + 1)
-    }
-    utterance.onend = () => {
-      setIsSpeaking(false)
-      setMouthFrame(0)
-    }
-    utterance.onerror = () => {
-      setIsSpeaking(false)
-      setMouthFrame(0)
-    }
-
-    window.speechSynthesis.speak(utterance)
-  }, [isMuted])
-
-  useEffect(() => {
-    if (!currentQuestion?._id || loading || evaluating) return
-    if (!spokenQuestionIdsRef.current.has(currentQuestion._id)) {
-      spokenQuestionIdsRef.current.add(currentQuestion._id)
-      const timer = setTimeout(() => {
-        speakQuestion(currentQuestion.questionText)
-      }, 250)
-      return () => clearTimeout(timer)
-    }
-  }, [currentQuestion, loading, evaluating, speakQuestion])
-
-  // 5. Speech-to-Text Mic Toggle
-  const toggleRecording = () => {
-    if (isRecording) {
-      recognitionRef.current?.stop()
-      setIsRecording(false)
-      return
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SpeechRecognition) {
-      setErrorMsg('Speech recognition is not supported in this browser. Please type your answer.')
-      return
-    }
-
-    const recognition = new SpeechRecognition()
-    recognition.continuous = true
-    recognition.interimResults = true
-    recognition.lang = 'en-US'
-
-    let finalTranscript = textAnswer ? textAnswer + ' ' : ''
-    recognition.onresult = (event) => {
-      let interim = ''
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript
-        if (event.results[i].isFinal) {
-          finalTranscript += transcript + ' '
-        } else {
-          interim += transcript
-        }
-      }
-      setTextAnswer((finalTranscript + interim).trim())
-    }
-    recognition.onerror = () => setIsRecording(false)
-    recognition.onend = () => setIsRecording(false)
-
-    recognitionRef.current = recognition
-    recognition.start()
-    setIsRecording(true)
-  }
-
-  // 6. Submit Answer & advance
+  // 4. Submit Answer & advance
   const onSubmitAnswer = async () => {
     if (!session?._id || !currentQuestion?._id || submitting) return
     setSubmitting(true)
     setErrorMsg('')
-    recognitionRef.current?.stop()
-    setIsRecording(false)
-    window.speechSynthesis?.cancel()
-    setIsSpeaking(false)
 
     const answerType = currentQuestion.answerType || (isCodingQuestion ? 'coding' : 'text')
 
     try {
-      const nextIdx = currentIndex + 1
-      let isLast = nextIdx >= questions.length
-
       await asyncHandler(async () => {
-        const res = await api.post(
+        await api.post(
           `/interview/practice/${session._id}/submit-answer/${currentQuestion._id}`,
           {
-            answerType,
             writtenText: !isCodingQuestion ? textAnswer : '',
             audioTranscript: answerType === 'audio' ? textAnswer : '',
             submittedCode: isCodingQuestion ? codeAnswer : '',
-            codeLanguage: isCodingQuestion ? codeLanguage : 'javascript',
           }
         )
-        const data = res?.data?.data
-        if (typeof data?.isLastQuestion === 'boolean') {
-          isLast = data.isLastQuestion
-        }
       })
 
-      if (isLast || nextIdx >= questions.length) {
+      const nextIdx = currentIndex + 1
+      if (nextIdx >= questions.length) {
         await handleFinishInterview()
       } else {
         setCurrentIndex(nextIdx)
@@ -352,10 +191,9 @@ function CandidatePracticeSession() {
             </div>
           </div>
 
-          {/* Progress & Countdown Timer */}
           <div className="flex items-center gap-4">
             <div className="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">
-              Question {Math.min(answeredCount + currentIndex + 1, totalQuestions || questions.length)} of {totalQuestions || questions.length}
+              Question {Math.min(currentIndex + 1, questions.length)} of {questions.length}
             </div>
 
             <div
@@ -378,7 +216,6 @@ function CandidatePracticeSession() {
         </div>
       </header>
 
-      {/* Error Banner */}
       {errorMsg && (
         <div className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-4">
           <div className="p-3 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">
@@ -389,44 +226,13 @@ function CandidatePracticeSession() {
 
       {/* ── Split-Screen Studio ─────────────────────────────────────────────── */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Panel: Lip-Syncing AI Avatar + Question */}
         <section className="lg:col-span-5 flex flex-col gap-5">
-          <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-6 flex flex-col items-center justify-center gap-5 shadow-sm">
-            <AiAvatar isSpeaking={isSpeaking} mouthFrame={mouthFrame} />
+          <AiInterviewerAvatar
+            questionId={currentQuestion?._id}
+            questionText={currentQuestion?.questionText}
+            disabled={loading || evaluating || submitting}
+          />
 
-            <div className="text-center">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-rose-400">
-                <span className={`w-2 h-2 rounded-full ${isSpeaking ? 'bg-rose-500 animate-pulse' : 'bg-slate-500'}`} />
-                {isSpeaking ? 'AI Interviewer Speaking...' : 'Listening for your answer'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => speakQuestion(currentQuestion?.questionText)}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
-              >
-                Replay Question
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const nextMuted = !isMuted
-                  setIsMuted(nextMuted)
-                  if (nextMuted) {
-                    window.speechSynthesis?.cancel()
-                    setIsSpeaking(false)
-                  }
-                }}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer"
-              >
-                {isMuted ? 'Unmute Voice' : 'Mute Voice'}
-              </button>
-            </div>
-          </div>
-
-          {/* Question Card */}
           <div className="bg-white rounded-2xl border border-[#f7d6d6] p-6 shadow-xs flex-1 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold uppercase">
@@ -456,7 +262,6 @@ function CandidatePracticeSession() {
           </div>
         </section>
 
-        {/* Right Panel: Candidate Answer Workspace */}
         <section className="lg:col-span-7 bg-white rounded-2xl border border-[#f7d6d6] p-6 shadow-xs flex flex-col justify-between gap-5">
           <div className="space-y-4 flex-1 flex flex-col">
             <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -469,30 +274,13 @@ function CandidatePracticeSession() {
                 </p>
               </div>
 
-              {isCodingQuestion ? (
-                <select
-                  value={codeLanguage}
-                  onChange={(e) => setCodeLanguage(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-xs font-semibold text-slate-700 outline-none"
-                >
-                  <option value="javascript">JavaScript</option>
-                  <option value="python">Python</option>
-                  <option value="java">Java</option>
-                  <option value="cpp">C++</option>
-                </select>
-              ) : (
-                <button
-                  type="button"
-                  onClick={toggleRecording}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-2 ${
-                    isRecording
-                      ? 'bg-rose-600 text-white animate-pulse'
-                      : 'bg-slate-900 hover:bg-slate-800 text-white'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${isRecording ? 'bg-white' : 'bg-rose-500'}`} />
-                  <span>{isRecording ? 'Stop Recording' : 'Start Speaking'}</span>
-                </button>
+              {!isCodingQuestion && (
+                <VoiceInputButton
+                  value={textAnswer}
+                  onChange={setTextAnswer}
+                  onError={setErrorMsg}
+                  disabled={submitting || evaluating}
+                />
               )}
             </div>
 
@@ -527,7 +315,7 @@ function CandidatePracticeSession() {
               {submitting
                 ? 'Submitting...'
                 : currentIndex + 1 >= questions.length
-                ? 'Finish & Get Report'
+                ? 'Proceed and get the result'
                 : 'Submit Answer & Next →'}
             </button>
           </div>

@@ -37,7 +37,6 @@ function CandidatePracticeSession() {
     currentQuestion?.type === 'coding' ||
     Boolean(currentQuestion?.starterCode?.trim())
 
-  // 1. Start or resume practice session
   useEffect(() => {
     let isMounted = true
     const fetchPracticeQuestions = async () => {
@@ -73,7 +72,6 @@ function CandidatePracticeSession() {
     }
   }, [interviewId])
 
-  // 2. Finish & generate AI evaluation report
   const handleFinishInterview = useCallback(async () => {
     if (!session?._id || evaluating) return
     setEvaluating(true)
@@ -89,7 +87,6 @@ function CandidatePracticeSession() {
     }
   }, [session, evaluating, interviewId, navigate])
 
-  // 3. Countdown timer (HH:MM:SS) -> stops at 0 and auto-generates report
   useEffect(() => {
     if (loading || evaluating || timeLeft === null) return
 
@@ -108,7 +105,6 @@ function CandidatePracticeSession() {
     return () => clearInterval(timer)
   }, [loading, evaluating, timeLeft, session, handleFinishInterview])
 
-  // 4. Submit Answer & advance
   const onSubmitAnswer = async () => {
     if (!session?._id || !currentQuestion?._id || submitting) return
     setSubmitting(true)
@@ -117,8 +113,11 @@ function CandidatePracticeSession() {
     const answerType = currentQuestion.answerType || (isCodingQuestion ? 'coding' : 'text')
 
     try {
+      let nextQuestionIndex
+      let isLast = false
+
       await asyncHandler(async () => {
-        await api.post(
+        const res = await api.post(
           `/interview/practice/${session._id}/submit-answer/${currentQuestion._id}`,
           {
             writtenText: !isCodingQuestion ? textAnswer : '',
@@ -126,18 +125,25 @@ function CandidatePracticeSession() {
             submittedCode: isCodingQuestion ? codeAnswer : '',
           }
         )
+
+        const data = res?.data?.data
+        nextQuestionIndex = data?.NextQuestionNumber
+        isLast = data?.isLastQuestion === true
+
+        if (!Number.isInteger(nextQuestionIndex)) {
+          throw new Error('Answer API did not return a valid next question index')
+        }
       })
 
-      const nextIdx = currentIndex + 1
-      if (nextIdx >= questions.length) {
+      if (isLast || nextQuestionIndex >= questions.length) {
         await handleFinishInterview()
       } else {
-        setCurrentIndex(nextIdx)
+        setCurrentIndex(nextQuestionIndex)
         setTextAnswer('')
-        setCodeAnswer(questions[nextIdx]?.starterCode || '')
+        setCodeAnswer(questions[nextQuestionIndex]?.starterCode || '')
       }
     } catch (err) {
-      setErrorMsg(err?.response?.data?.message || 'Failed to submit answer')
+      setErrorMsg(err?.response?.data?.message || err.message || 'Failed to submit answer')
     } finally {
       setSubmitting(false)
     }
@@ -171,7 +177,6 @@ function CandidatePracticeSession() {
 
   return (
     <div className="min-h-screen bg-[#fdeaea] flex flex-col font-sans">
-      {/* ── Top Studio Bar ──────────────────────────────────────────────────── */}
       <header className="bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-8 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -224,7 +229,6 @@ function CandidatePracticeSession() {
         </div>
       )}
 
-      {/* ── Split-Screen Studio ─────────────────────────────────────────────── */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-5 flex flex-col gap-5">
           <AiInterviewerAvatar

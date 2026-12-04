@@ -15,5 +15,6 @@ route.get("/job-applicants/:job_id", authMiddleware, jobControllers.getJobApplic
 route.get("/user-applications", authMiddleware, jobControllers.getMyApplications)
 route.post("/accept-application/:applicationId", authMiddleware, jobControllers.acceptApplication)
 route.post("/reject-application/:applicationId", authMiddleware, jobControllers.rejectApplication)
+route.get("/shortlisted-candidates", authMiddleware, jobControllers.getShortlistedCandidates)
 
 export default route

@@ -328,4 +328,47 @@ const rejectApplication = asyncHandler(async function (req, res) {
     )
 })
 
-export default { createJobPost, getFeedJobs, getJobDetails, jobApplicationToggle, deleteJobPost, getMyJobs, getJobApplicants, getMyApplications, acceptApplication, rejectApplication }
+const getShortlistedCandidates = asyncHandler(async function (req, res) {
+    const { jobId } = req.params
+    if (!jobId) {
+        throw new apiError(400, "job id is required")
+    }
+
+    const shortlistedCandidates = await applicationModel.aggregate([
+        {
+            $match: { jobId: new mongoose.Types.ObjectId(jobId), status: "Accepted" }
+        },
+        {
+            $lookup: {
+                from: "users",
+                localField: "candidateId",
+                foreignField: "_id",
+                as: "candidateId",
+                pipeline: [
+                    {
+                        $project: {
+                            username: 1,
+                            avatar: 1,
+                            _id: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $addFields: {
+                candidateId: { $first: "$candidateId" }
+            }
+        }
+    ])
+
+    if (!shortlistedCandidates?.length) {
+        throw new apiError("no shortlisted candidates found yet")
+    }
+
+    return res.status(200).json(
+        new apiResponse(200, "shortlisted candidates fetched successfully", shortlistedCandidates)
+    )
+})
+
+export default { createJobPost, getFeedJobs, getJobDetails, jobApplicationToggle, deleteJobPost, getMyJobs, getJobApplicants, getMyApplications, acceptApplication, rejectApplication, getShortlistedCandidates }

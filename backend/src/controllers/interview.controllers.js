@@ -182,7 +182,7 @@ const getInterviewReport = asyncHandler(async function (req, res) {
     const { interviewId } = req.params
     const candidateId = req.user._id
 
-    const session = await interviewSessionModel.findOne({ interviewId, candidateId }).select("_id")
+    const session = await interviewSessionModel.findOne({ interviewId, candidateId }).sort({ createdAt: -1 }).select("_id")
     if (!session) {
         throw new apiError(400, "no session created yet")
     }

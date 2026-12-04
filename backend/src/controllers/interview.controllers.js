@@ -295,7 +295,8 @@ const createJobInterview = asyncHandler(async function (req, res) {
         expectedTopics: question.expectedTopics,
         timeLimit: question.timeLimit,
         starterCode: question.starterCode,
-        testCases: question.testCases
+        testCases: question.testCases,
+        scheduledAt: time
     }))
     const interviewQuestions = await interviewQuestionModel.insertMany(QuestionsToInsert)
 

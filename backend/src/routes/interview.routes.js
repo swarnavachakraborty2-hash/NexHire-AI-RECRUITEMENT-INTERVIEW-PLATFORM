@@ -11,6 +11,6 @@ route.get("/practice/interviews", authMiddleware, interviewControllers.getAllPra
 route.post("/practice/:interviewId/start", authMiddleware, interviewControllers.startPracticeSession)
 route.post("/practice/:sessionId/submit-answer/:questionId", authMiddleware, interviewControllers.submitAnswer)
 route.post("/practice/result/:interviewId", authMiddleware, interviewControllers.getInterviewReport)
-route.post("/recruitment/create-interview/:companyId/:jobId", authMiddleware, interviewControllers)
+route.post("/recruitment/create-interview/:companyId/:jobId", authMiddleware, interviewControllers.createJobInterview)
 
 export default route

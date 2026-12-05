@@ -12,5 +12,9 @@ route.post("/practice/:interviewId/start", authMiddleware, interviewControllers.
 route.post("/practice/:sessionId/submit-answer/:questionId", authMiddleware, interviewControllers.submitAnswer)
 route.post("/practice/result/:interviewId", authMiddleware, interviewControllers.getInterviewReport)
 route.post("/recruitment/create-interview/:companyId/:jobId", authMiddleware, interviewControllers.createJobInterview)
+route.get("/recruitment/job-candidates/:companyId/:jobId", authMiddleware, interviewControllers.getInterviewedCandidates)
+route.get("/recruitment/candidate-job-reports/:companyId/:jobId/:candidateId", authMiddleware, interviewControllers.getCandidateReports)
+route.get("/recruitment/candidate-job-report/:jobId/:candidateId/:interviewId", authMiddleware, interviewControllers.getCandidateReports)
+route.get("/recruitment/company-interviews/:companyId", authMiddleware, interviewControllers.getCandidateReports)
 
 export default route

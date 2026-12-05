@@ -13,7 +13,7 @@ import answerModel from "../models/answer.model.js";
 import evaluationModel from "../models/evaluation.model.js";
 import userModel from "../models/user.model.js";
 import mongoose from "mongoose";
-import { date } from "zod";
+import { date, int } from "zod";
 import candidateModel from "../models/candidate.model.js";
 import applicationModel from "../models/application.model.js";
 
@@ -313,6 +313,7 @@ const createJobInterview = asyncHandler(async function (req, res) {
     )
 })
 
+
 const getInterviewedCandidates = asyncHandler(async function (req, res) {
     const { jobId, companyId } = req.params
 
@@ -369,8 +370,116 @@ const getInterviewedCandidates = asyncHandler(async function (req, res) {
     return res.status(200).json(
         new apiResponse(200, "interviewed candidates fetched successfully", interviewedCandidates)
     )
-
 })
 
 
-export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport, createJobInterview, getInterviewedCandidates }
+const getCandidateReports = asyncHandler(async function (req, res) {
+    const { companyId, jobId, candidateId } = req.params
+    const interviews = await interviewModel.find({
+        companyId,
+        jobId,
+        candidateId
+    })
+    if (!interviews?.length) {
+        throw new apiError(400, "no interviews for this candidate found")
+    }
+    return res.status(200).json(
+        new apiResponse(200, "candidate interviews fetched successfully", interviews)
+    )
+})
+
+const getCompanyInterviews = asyncHandler(async function (req, res) {
+    const { companyId } = req.params
+
+    const interviews = await interviewModel.find({
+        companyId
+    })
+
+    if (!interviews.length) {
+        throw new apiError(400, "no interviews found")
+    }
+
+    return res.status(200).json(
+        new apiResponse(200, "interviews fetched successfully", interviews)
+    )
+})
+
+
+//due
+const getCandidateInterviewReport = asyncHandler(async function (req, res) {
+    const { interviewId, candidateId, jobId} = req.params
+
+    const session = await interviewSessionModel.findOne({ interviewId, candidateId }).sort({ createdAt: -1 }).select("_id")
+    if (!session) {
+        throw new apiError(400, "no session created yet")
+    }
+
+    const questions = await interviewQuestionModel.find({ interviewId }).sort({ questionNumber: 1 })
+    const answers = await answerModel.find({ sessionId: session._id })
+
+    const questionAndAnswers = questions.map((q) => {
+        const a = answers.filter((a) => a.questionId.toString() === q._id.toString())
+        if (a.length > 1) {
+            throw new apiError(400, "more than one question with same ids can't exist")
+        }
+        return {
+            questionNumber: q.questionNumber,
+            questionText: q.questionText,
+            type: q.type,
+            expectedTopics: q.expectedTopics,
+            testCases: q.testCases,
+            candidateAnswer: a[0]
+                ? (a[0].submittedCode || a[0].videoStorageUrl || a[0].audioTranscript || a[0].writtenText || "Unanswered")
+                : "Unanswered",
+            correctAnswer: q.actualAnswer,
+        }
+    })
+
+    const existingEvaluation = await evaluationModel.findOne({ interviewId, sessionId: session._id, candidateId })
+    if (existingEvaluation) {
+        return res.status(200).json(
+            new apiResponse(200, "practice interview report is ready", { evaluation: existingEvaluation, questionAndAnswers })
+        )
+    }
+
+    const interview = await interviewModel.findOne({ _id: interviewId })
+    interview.status = "completed"
+    await interview.save()
+
+    await interviewSessionModel.findOneAndUpdate(
+        { _id: session._id, candidateId },
+        { $set: { status: "completed", completedAt: new Date() } }
+    )
+
+    const report = await aiServices.generateInterviewReport({
+        interviewTitle: interview.title,
+        interviewType: interview.interviewType,
+        difficulty: interview.difficulty,
+        qaList: questionAndAnswers
+    })
+
+    const evaluation = await evaluationModel.create({
+        interviewId: interviewId,
+        sessionId: session._id,
+        candidateId: candidateId,
+        overallScore: report.overallScore,
+        technicalScore: report.technicalScore,
+        communicationScore: report.communicationScore,
+        problemSolvingScore: report.problemSolvingScore,
+        strengths: report.strengths,
+        weaknesses: report.weaknesses,
+        recommendations: report.recommendations,
+        feedBackSummary: report.feedbackSummary
+    })
+
+    if (!evaluation) {
+        throw new apiError(400, "evaluation model is not created")
+    }
+
+    return res.status(200).json(
+        new apiResponse(200, "practice interview report is ready", { evaluation, questionAndAnswers })
+    )
+})
+
+
+export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport, createJobInterview, getInterviewedCandidates, getCandidateReports, getCompanyInterviews, getCandidateInterviewReport }

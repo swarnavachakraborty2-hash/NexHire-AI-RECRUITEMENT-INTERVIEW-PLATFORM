@@ -12,7 +12,10 @@ import interviewSessionModel from "../models/interviewSession.model.js";
 import answerModel from "../models/answer.model.js";
 import evaluationModel from "../models/evaluation.model.js";
 import userModel from "../models/user.model.js";
+import mongoose from "mongoose";
 import { date } from "zod";
+import candidateModel from "../models/candidate.model.js";
+import applicationModel from "../models/application.model.js";
 
 
 
@@ -258,13 +261,13 @@ const getInterviewReport = asyncHandler(async function (req, res) {
 
 const createJobInterview = asyncHandler(async function (req, res) {
     const { jobId, companyId } = req.params
-    const { title, interviewType, difficulty, duration, answerModes, topics, time } = req.body
+    const { title, interviewType, difficulty, duration, answerModes, topics } = req.body
     if (!title || !interviewType || !difficulty || !duration) {
         throw new apiError(400, "Please provide all required fields: title, interviewType, difficulty, and duration");
     }
     const userId = req.user._id
     const user = await userModel.findById(userId).select("name")
-    
+
 
     const createdInterview = await interviewService.createPracticeInterview({
         jobId,
@@ -276,8 +279,7 @@ const createJobInterview = asyncHandler(async function (req, res) {
         duration,
         mode: "recruitment",
         answerModes: answerModes ? answerModes : [],
-        status: "draft",
-        scheduledAt: new Date(time)
+        status: "draft"
     })
     if (!createdInterview) {
         throw new apiError(400, "could'nt create interview")
@@ -311,5 +313,64 @@ const createJobInterview = asyncHandler(async function (req, res) {
     )
 })
 
+const getInterviewedCandidates = asyncHandler(async function (req, res) {
+    const { jobId, companyId } = req.params
 
-export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport, createJobInterview }
+    const allCandidateInterviews = await interviewModel.aggregate([
+        {
+            $match: {
+                companyId: new mongoose.Types.ObjectId(companyId),
+                jobId: new mongoose.Types.ObjectId(jobId)
+            }
+        },
+        {
+            $lookup: {
+                from: "users",
+                localField: "candidateId",
+                foreignField: "_id",
+                as: "candidateId",
+                pipeline: [
+                    {
+                        $project: {
+                            _id: 1,
+                            name: 1,
+                            email: 1,
+                            avatar: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $addFields: {
+                candidateId: { $first: "$candidateId" }
+            }
+        },
+        {
+            $project: {
+                candidateId: 1
+            }
+        }
+    ])
+
+    let interviewedCandidates = []
+    if (!allCandidateInterviews?.length) {
+        throw new apiError(400, "no candidates are interviewed yet")
+    }
+    interviewedCandidates = allCandidateInterviews.filter((c) => {
+        if (!interviewedCandidates.includes(c)) {
+            return interviewedCandidates = [c, ...interviewedCandidates]
+        }
+        else {
+            return
+        }
+    })
+
+    return res.status(200).json(
+        new apiResponse(200, "interviewed candidates fetched successfully", interviewedCandidates)
+    )
+
+})
+
+
+export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport, createJobInterview, getInterviewedCandidates }

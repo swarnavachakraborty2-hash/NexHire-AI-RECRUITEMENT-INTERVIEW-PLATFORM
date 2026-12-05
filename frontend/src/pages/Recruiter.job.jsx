@@ -237,6 +237,16 @@ export default function RecruiterJob() {
             <span>Back to Dashboard</span>
           </button>
         </div>
+        <button
+          onClick={() => {
+          }}
+          className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition mx-auto cursor-pointer shadow-xs"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Create Interview</span>
+        </button>
         {/* Error message */}
         {errorMsg && (
           <div className="p-4 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">
@@ -344,67 +354,59 @@ export default function RecruiterJob() {
         <div className="bg-white rounded-2xl border border-[#f7d6d6] p-2 flex items-center gap-2 overflow-x-auto shadow-xs">
           <button
             onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'all'
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'all'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-rose-50 hover:text-rose-600'
-            }`}
+              }`}
           >
             <span>All Candidates</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-              activeTab === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-            }`}>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+              }`}>
               {candidates.length}
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('due')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'due'
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'due'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-amber-50 hover:text-amber-700'
-            }`}
+              }`}
           >
             <span className="w-2 h-2 rounded-full bg-amber-400"></span>
             <span>Due Candidates</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-              activeTab === 'due' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
-            }`}>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'due' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
+              }`}>
               {dueCandidates.length}
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('accepted')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'accepted'
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'accepted'
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
-            }`}
+              }`}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span>Accepted / Shortlisted</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-              activeTab === 'accepted' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
-            }`}>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'accepted' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
+              }`}>
               {acceptedCandidates.length}
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('rejected')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-              activeTab === 'rejected'
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'rejected'
                 ? 'bg-rose-700 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700'
-            }`}
+              }`}
           >
             <span className="w-2 h-2 rounded-full bg-rose-400"></span>
             <span>Rejected Candidates</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-              activeTab === 'rejected' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-800'
-            }`}>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] ${activeTab === 'rejected' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-800'
+              }`}>
               {rejectedCandidates.length}
             </span>
           </button>

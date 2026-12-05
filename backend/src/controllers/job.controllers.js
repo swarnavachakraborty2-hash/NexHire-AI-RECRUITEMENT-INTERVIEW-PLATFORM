@@ -371,4 +371,5 @@ const getShortlistedCandidates = asyncHandler(async function (req, res) {
     )
 })
 
+
 export default { createJobPost, getFeedJobs, getJobDetails, jobApplicationToggle, deleteJobPost, getMyJobs, getJobApplicants, getMyApplications, acceptApplication, rejectApplication, getShortlistedCandidates }

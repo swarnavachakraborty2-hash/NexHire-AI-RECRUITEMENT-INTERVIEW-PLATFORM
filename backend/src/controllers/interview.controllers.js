@@ -548,6 +548,35 @@ const getAllJobsInterviews = asyncHandler(async function (req, res) {
     )
 })
 
+const deleteRecruiterInterview = asyncHandler(async function (req, res) {
+    const { interviewId, companyId } = req.params
+    const userId = req.user._id
+
+    await interviewModel.findOneAndDelete({
+        mode: "recruitment",
+        _id: interviewId,
+        companyId,
+    })
+
+    return res.status(200).json(
+        new apiResponse(200, "interview deleted successfully")
+    )
+})
+
+const deleteCandidateInterview = asyncHandler(async function (req, res) {
+    const { interviewId } = req.params
+    const userId = req.user._id
+
+    await interviewModel.findOneAndDelete({
+        mode: "practice",
+        candidateId: userId,
+        interviewId
+    })
+
+    return res.status(200).json(
+        new apiResponse(200, "interview deleted successfully")
+    )
+})
 
 export default {
     createPracticeInterview,
@@ -560,5 +589,7 @@ export default {
     getJobCandidateInterviews,
     getCompanyInterviews,
     getCandidateInterviewReport,
-    getAllJobsInterviews
+    getAllJobsInterviews,
+    deleteRecruiterInterview,
+    deleteCandidateInterview
 }

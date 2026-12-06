@@ -13,6 +13,7 @@ route.post("/practice/:interviewId/start", authMiddleware, interviewControllers.
 route.post("/:sessionId/submit-answer/:questionId", authMiddleware, interviewControllers.submitAnswer)
 route.post("/result/:interviewId", authMiddleware, interviewControllers.getInterviewReport)
 route.get("/get-all-jobs-interviews", authMiddleware, interviewControllers.getAllJobsInterviews)
+route.delete("/candidate/delete-interview/:interviewId", authMiddleware, interviewControllers.deleteCandidateInterview)
 
 //recruiter
 route.post("/recruitment/create-interview/:companyId/:jobId/:candidateId", authMiddleware, interviewControllers.createJobInterview)
@@ -20,6 +21,7 @@ route.get("/recruitment/job-interviewed-candidates/:companyId/:jobId", authMiddl
 route.get("/recruitment/job-candidate-interviews/:companyId/:jobId/:candidateId", authMiddleware, interviewControllers.getJobCandidateInterviews)
 route.get("/recruitment/job-candidate-interview-report/:jobId/:candidateId/:interviewId", authMiddleware, interviewControllers.getCandidateInterviewReport)
 route.get("/recruitment/company-interviews/:companyId", authMiddleware, interviewControllers.getCompanyInterviews)
+route.delete("/recruiter/delete-interview/:interviewId", authMiddleware, interviewControllers.deleteRecruiterInterview)
 
 
 export default route

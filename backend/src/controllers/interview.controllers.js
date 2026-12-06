@@ -260,19 +260,19 @@ const getInterviewReport = asyncHandler(async function (req, res) {
 
 
 const createJobInterview = asyncHandler(async function (req, res) {
-    const { jobId, companyId } = req.params
+    const { jobId, companyId, candidateId } = req.params
     const { title, interviewType, difficulty, duration, answerModes, topics } = req.body
     if (!title || !interviewType || !difficulty || !duration) {
         throw new apiError(400, "Please provide all required fields: title, interviewType, difficulty, and duration");
     }
-    const userId = req.user._id
-    const user = await userModel.findById(userId).select("name")
+
+    const user = await userModel.findById(candidateId).select("name")
 
 
     const createdInterview = await interviewService.createPracticeInterview({
         jobId,
         companyId,
-        candidateId: userId,
+        candidateId,
         title,
         interviewType,
         difficulty,
@@ -317,19 +317,26 @@ const createJobInterview = asyncHandler(async function (req, res) {
 const getInterviewedCandidates = asyncHandler(async function (req, res) {
     const { jobId, companyId } = req.params
 
-    const allCandidateInterviews = await interviewModel.aggregate([
+    const allInterviewedCandidates = await interviewModel.aggregate([
         {
             $match: {
                 companyId: new mongoose.Types.ObjectId(companyId),
-                jobId: new mongoose.Types.ObjectId(jobId)
+                jobId: new mongoose.Types.ObjectId(jobId),
+                mode: "recruitment"
+            }
+        },
+        {
+            $group: {
+                _id: "$candidateId",
+                totalInterviews: { $sum: 1 }
             }
         },
         {
             $lookup: {
                 from: "users",
-                localField: "candidateId",
+                localField: "_id",
                 foreignField: "_id",
-                as: "candidateId",
+                as: "candidate",
                 pipeline: [
                     {
                         $project: {
@@ -343,43 +350,44 @@ const getInterviewedCandidates = asyncHandler(async function (req, res) {
             }
         },
         {
-            $addFields: {
-                candidateId: { $first: "$candidateId" }
-            }
+            $unwind: "$candidate"
         },
         {
             $project: {
-                candidateId: 1
+                candidateId: 0
             }
         }
     ])
 
-    let interviewedCandidates = []
-    if (!allCandidateInterviews?.length) {
-        throw new apiError(400, "no candidates are interviewed yet")
-    }
-    interviewedCandidates = allCandidateInterviews.filter((c) => {
-        if (!interviewedCandidates.includes(c)) {
-            return interviewedCandidates = [c, ...interviewedCandidates]
-        }
-        else {
-            return
-        }
-    })
 
     return res.status(200).json(
-        new apiResponse(200, "interviewed candidates fetched successfully", interviewedCandidates)
+        new apiResponse(200, "interviewed candidates fetched successfully", allInterviewedCandidates)
     )
 })
 
 
-const getCandidateReports = asyncHandler(async function (req, res) {
+const getJobCandidateInterviews = asyncHandler(async function (req, res) {
     const { companyId, jobId, candidateId } = req.params
-    const interviews = await interviewModel.find({
-        companyId,
-        jobId,
-        candidateId
-    })
+    const interviews = await interviewModel.aggregate([
+        {
+            $match: {
+                companyId: new mongoose.Types.ObjectId(companyId),
+                jobId: new mongoose.Types.ObjectId(jobId),
+                candidateId: new mongoose.Types.ObjectId(candidateId),
+            }
+        },
+        {
+            $addFields: {
+                isCompleted: {
+                    $cond: {
+                        if: { $eq: ["$status", "completed"] },
+                        then: true,
+                        else: false
+                    }
+                }
+            }
+        }
+    ])
     if (!interviews?.length) {
         throw new apiError(400, "no interviews for this candidate found")
     }
@@ -388,12 +396,13 @@ const getCandidateReports = asyncHandler(async function (req, res) {
     )
 })
 
+
 const getCompanyInterviews = asyncHandler(async function (req, res) {
     const { companyId } = req.params
 
     const interviews = await interviewModel.find({
         companyId
-    })
+    }).sort({ createdAt: -1 }).populate("candidateId")
 
     if (!interviews.length) {
         throw new apiError(400, "no interviews found")
@@ -405,9 +414,8 @@ const getCompanyInterviews = asyncHandler(async function (req, res) {
 })
 
 
-//due
 const getCandidateInterviewReport = asyncHandler(async function (req, res) {
-    const { interviewId, candidateId, jobId} = req.params
+    const { interviewId, candidateId } = req.params
 
     const session = await interviewSessionModel.findOne({ interviewId, candidateId }).sort({ createdAt: -1 }).select("_id")
     if (!session) {
@@ -481,5 +489,76 @@ const getCandidateInterviewReport = asyncHandler(async function (req, res) {
     )
 })
 
+const getAllJobsInterviews = asyncHandler(async function (req, res) {
+    const candidateId = req.user._id
 
-export default { createPracticeInterview, getAllPracticeInterviews, startPracticeSession, submitAnswer, getInterviewReport, createJobInterview, getInterviewedCandidates, getCandidateReports, getCompanyInterviews, getCandidateInterviewReport }
+    const interviews = await interviewModel.aggregate([
+        {
+            $match: {
+                candidateId: new mongoose.Types.ObjectId(candidateId),
+                mode: "recruitment"
+            }
+        },
+        {
+            $lookup: {
+                from: "jobs",
+                localField: "jobId",
+                foreignField: "_id",
+                as: "jobId",
+                pipeline: [
+                    {
+                        $project: {
+                            title: 1,
+                            type: 1,
+                            method: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $lookup: {
+                from: "companies",
+                localField: "companyId",
+                foreignField: "_id",
+                as: "companyId",
+                pipeline: [
+                    {
+                        $project: {
+                            name: 1,
+                            logo: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $addFields: {
+                jobId: { $first: "$jobId" },
+                companyId: { $first: "$companyId" }
+            }
+        },
+        {
+            $sort: { createdAt: -1 }
+        }
+    ])
+
+    return res.status(200).json(
+        new apiResponse(200, "interviews fetched successfully", interviews)
+    )
+})
+
+
+export default {
+    createPracticeInterview,
+    getAllPracticeInterviews,
+    startPracticeSession,
+    submitAnswer,
+    getInterviewReport,
+    createJobInterview,
+    getInterviewedCandidates,
+    getJobCandidateInterviews,
+    getCompanyInterviews,
+    getCandidateInterviewReport,
+    getAllJobsInterviews
+}

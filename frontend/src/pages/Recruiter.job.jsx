@@ -32,6 +32,10 @@ export default function RecruiterJob() {
 
   const [errorMsg, setErrorMsg] = useState(null)
   const [activeTab, setActiveTab] = useState('all') // 'all' | 'due' | 'accepted' | 'rejected'
+  const [showDropdown, setShowDropdown] = useState(false)
+  const [acceptedCandidates, setAcceptedCandidates] = useState([])
+  const [form, showForm] = useState(false)
+  const [candidateId, setCandidateId] = useState(null)
 
   // 1. Fetch Job Details with reload-safe asyncHandler
   useEffect(() => {
@@ -132,6 +136,22 @@ export default function RecruiterJob() {
       })
     } catch (err) {
       console.error('Failed to reject application:', err)
+    }
+  }
+
+  const handleCreateInterview = async () => {
+    try {
+      await asyncHandler(async () => {
+        await api.get(`/interview/shortlisted-candidates/${id}`)
+          .then((res) => {
+            if (res?.data?.data) {
+              setAcceptedCandidates(res.data.data)
+            }
+          })
+
+      })
+    } catch (error) {
+
     }
   }
 
@@ -237,6 +257,17 @@ export default function RecruiterJob() {
             <span>Back to Dashboard</span>
           </button>
 
+          <button
+            onClick={() => {
+              // TODO: open the job interviews view
+            }}
+            className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-white hover:bg-rose-50 text-rose-600 border border-[#f7d6d6] text-xs font-bold rounded-xl transition cursor-pointer shadow-xs"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>View Interviews</span>
+          </button>
           <button
             onClick={() => {
               // TODO: open the create-interview flow

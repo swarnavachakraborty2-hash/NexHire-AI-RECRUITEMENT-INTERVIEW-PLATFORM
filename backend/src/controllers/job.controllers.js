@@ -357,7 +357,12 @@ const getShortlistedCandidates = asyncHandler(async function (req, res) {
         },
         {
             $addFields: {
-                candidateId: { $first: "$candidateId" }
+                candidate: { $first: "$candidateId" }
+            }
+        },
+        {
+            $project: {
+                candidate: 1
             }
         }
     ])

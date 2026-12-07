@@ -321,18 +321,7 @@ export default function RecruiterHome() {
         {/* ── Sidebar Bottom: Create Interview Action + User Profile Avatar + Logout ───── */}
         <div className="space-y-3 pt-4 border-t border-[#f7d6d6]">
           {/* Create Interview Button (above profile) */}
-          <button
-            onClick={() => {
-              setSelectedJobForInterview(myJobs[0] || null)
-              setCreateInterviewModal(true)
-            }}
-            className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Create Interview</span>
-          </button>
+          
 
           {/* Profile Details with Avatar and Name in Sidebar */}
           <div
@@ -417,19 +406,18 @@ export default function RecruiterHome() {
             </p>
           </div>
 
-          <button
+
+          {activeTab == "jobs" && <button
             onClick={() => {
-              activeTab == "jobs" ? onCreateJob() :
-                setSelectedJobForInterview(myJobs[0] || null)
-              setCreateInterviewModal(true)
+            onCreateJob() 
             }}
             className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
-            <span>{activeTab == 'jobs' ? "Create Job" : "Create Interview"}</span>
-          </button>
+            <span>Create Job</span>
+          </button>}
         </div>
 
         {/* Stats Grid: ONLY Active Job Openings and AI Interviews Held */}
@@ -553,18 +541,7 @@ export default function RecruiterHome() {
                   Automated technical, system design, and behavioral evaluations
                 </p>
               </div>
-              <button
-                onClick={() => {
-                  setSelectedJobForInterview(myJobs[0] || null)
-                  setCreateInterviewModal(true)
-                }}
-                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition cursor-pointer flex items-center gap-1.5"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-                New Interview
-              </button>
+              
             </div>
 
             <div className="divide-y divide-slate-100">

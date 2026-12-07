@@ -11,7 +11,7 @@ route.post("/practice/create-interview", authMiddleware, interviewControllers.cr
 route.get("/practice/interviews", authMiddleware, interviewControllers.getAllPracticeInterviews)
 route.post("/practice/:interviewId/start", authMiddleware, interviewControllers.startPracticeSession)
 route.post("/:sessionId/submit-answer/:questionId", authMiddleware, interviewControllers.submitAnswer)
-route.post("/result/:interviewId", authMiddleware, interviewControllers.getInterviewReport)
+route.post("/practice/result/:interviewId", authMiddleware, interviewControllers.getInterviewReport)
 route.get("/get-all-jobs-interviews", authMiddleware, interviewControllers.getAllJobsInterviews)
 route.get("/get-all-completed-jobs-interviews", authMiddleware, interviewControllers.getAllCompletedJobsInterviews)
 route.delete("/candidate/delete-interview/:interviewId", authMiddleware, interviewControllers.deleteCandidateInterview)

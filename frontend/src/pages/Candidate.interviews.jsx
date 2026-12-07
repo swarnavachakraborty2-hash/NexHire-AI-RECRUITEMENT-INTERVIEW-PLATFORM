@@ -2,10 +2,12 @@ import React from 'react'
 import { useEffect } from 'react'
 import { useState } from 'react'
 import { asyncHandler } from '../api/axios'
+import { useNavigate } from 'react-router-dom'
 
 function CandidateInterviews() {
   const [interviews, setInterviews] = useState([])
   const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
 
 
   useEffect(() => {
@@ -36,7 +38,6 @@ function CandidateInterviews() {
   }, [])
 
 
-  
   return (
     <div>Candidate.Interviews</div>
   )

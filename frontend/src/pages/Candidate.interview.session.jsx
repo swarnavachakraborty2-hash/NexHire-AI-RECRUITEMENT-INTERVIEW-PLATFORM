@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import api, { asyncHandler } from '../api/axios'
+
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, Number(totalSeconds) || 0)
+  const hrs = Math.floor(safe / 3600)
+  const mins = Math.floor((safe % 3600) / 60)
+  const secs = safe % 60
+  return [hrs, mins, secs].map((value) => String(value).padStart(2, '0')).join(':')
+}
+
+function CandidateInterviewSession() {
+  const { interviewId } = useParams()
+  const navigate = useNavigate()
+  const [interview, setInterview] = useState(null)
+  const [session, setSession] = useState(null)
+  const [questions, setQuestions] = useState([])
+  const [currentIndex, setCurrentIndex] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [evaluating, setEvaluating] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
+  const [timeLeft, setTimeLeft] = useState(null)
+  const [textAnswer, setTextAnswer] = useState('')
+  const [codeAnswer, setCodeAnswer] = useState('')
+  const [codeLanguage, setCodeLanguage] = useState('javascript')
+  const [isRecording, setIsRecording] = useState(false)
+  const [isSpeaking, setIsSpeaking] = useState(false)
+  const [isMuted, setIsMuted] = useState(false)
+  const recognitionRef = useRef(null)
+  const autoFinishRef = useRef(false)
+
+  const currentQuestion = questions[currentIndex] || null
+  const isCodingQuestion = currentQuestion?.answerType === 'coding' ||
+    currentQuestion?.type === 'coding' || Boolean(currentQuestion?.starterCode?.trim())
+
+  useEffect(() => {
+    let mounted = true
+    const loadSession = async () => {
+      setLoading(true)
+      setErrorMsg('')
+      try {
+        await asyncHandler(async () => {
+          const response = await api.post(`/interview/practice/${interviewId}/start`, {})
+          const data = response?.data?.data
+          if (!mounted || !data) return
+
+          const loadedQuestions = Array.isArray(data.questions) ? data.questions : []
+          const savedIndex = Number(data.session?.currentQuestionIndex) || 0
+          const safeIndex = Math.min(Math.max(savedIndex, 0), Math.max(loadedQuestions.length - 1, 0))
+          setInterview(data.interview || null)
+          setSession(data.session || null)
+          setQuestions(loadedQuestions)
+          setCurrentIndex(safeIndex)
+          setTimeLeft(Math.max(0, Number(data.interview?.duration) || 20) * 60)
+          setCodeAnswer(loadedQuestions[safeIndex]?.starterCode || '')
+
+          if (loadedQuestions.length === 0) {
+            setErrorMsg('No questions were found for this interview.')
+          }
+        })
+      } catch (error) {
+        if (mounted) setErrorMsg(error?.response?.data?.message || 'Failed to start interview session')
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    }
+
+    if (interviewId) loadSession()
+    return () => {
+      mounted = false
+      window.speechSynthesis?.cancel()
+      recognitionRef.current?.stop()
+    }
+  }, [interviewId])
+
+  const handleFinishInterview = useCallback(async () => {
+    if (!session?._id || evaluating) return
+    setEvaluating(true)
+    window.speechSynthesis?.cancel()
+    recognitionRef.current?.stop()
+    setIsRecording(false)
+
+    try {
+      // The backend report route takes only interviewId and both generates and
+      // returns { evaluation, questionAndAnswers } from this POST endpoint.
+      await asyncHandler(async () => {
+        await api.post(`/interview/practice/result/${interviewId}`, {})
+      })
+      navigate(`/candidate/practice/result/${interviewId}`)
+    } catch (error) {
+      setErrorMsg(error?.response?.data?.message || 'Failed to generate interview report')
+      setEvaluating(false)
+    }
+  }, [session?._id, evaluating, interviewId, navigate])
+
+  useEffect(() => {
+    if (loading || evaluating || timeLeft === null) return
+    if (timeLeft <= 0) {
+      if (!autoFinishRef.current && session?._id) {
+        autoFinishRef.current = true
+        handleFinishInterview()
+      }
+      return
+    }
+    const timer = window.setInterval(() => {
+      setTimeLeft((previous) => Math.max(0, (Number(previous) || 0) - 1))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [loading, evaluating, timeLeft, session?._id, handleFinishInterview])
+
+  useEffect(() => {
+    if (!currentQuestion?.questionText || isMuted || loading || evaluating || typeof window === 'undefined') return
+    if (!window.speechSynthesis) return
+
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(currentQuestion.questionText)
+    utterance.onstart = () => setIsSpeaking(true)
+    utterance.onend = () => setIsSpeaking(false)
+    utterance.onerror = () => setIsSpeaking(false)
+    window.speechSynthesis.speak(utterance)
+    return () => window.speechSynthesis?.cancel()
+  }, [currentQuestion?._id, currentQuestion?.questionText, isMuted, loading, evaluating])
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      recognitionRef.current?.stop()
+      setIsRecording(false)
+      return
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      setErrorMsg('Speech recognition is not supported in this browser. Please type your answer.')
+      return
+    }
+    const recognition = new SpeechRecognition()
+    recognition.continuous = true
+    recognition.interimResults = true
+    recognition.lang = 'en-US'
+    let finalTranscript = textAnswer ? `${textAnswer} ` : ''
+    recognition.onresult = (event) => {
+      let interim = ''
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const transcript = event.results[index][0]?.transcript || ''
+        if (event.results[index].isFinal) finalTranscript += `${transcript} `
+        else interim += transcript
+      }
+      setTextAnswer(`${finalTranscript}${interim}`.trim())
+    }
+    recognition.onerror = () => setIsRecording(false)
+    recognition.onend = () => setIsRecording(false)
+    recognitionRef.current = recognition
+    recognition.start()
+    setIsRecording(true)
+  }
+
+  const onSubmitAnswer = async () => {
+    if (!session?._id || !currentQuestion?._id || submitting) return
+    setSubmitting(true)
+    setErrorMsg('')
+    recognitionRef.current?.stop()
+    setIsRecording(false)
+    window.speechSynthesis?.cancel()
+    setIsSpeaking(false)
+
+    try {
+      let nextQuestionIndex
+      let isLastQuestion = false
+      const answerType = currentQuestion.answerType || (isCodingQuestion ? 'coding' : 'text')
+      await asyncHandler(async () => {
+        const response = await api.post(
+          `/interview/practice/${session._id}/submit-answer/${currentQuestion._id}`,
+          {
+            answerType,
+            writtenText: !isCodingQuestion ? textAnswer : '',
+            audioTranscript: answerType === 'audio' ? textAnswer : '',
+            submittedCode: isCodingQuestion ? codeAnswer : '',
+            codeLanguage: isCodingQuestion ? codeLanguage : 'javascript',
+          }
+        )
+        const data = response?.data?.data
+        nextQuestionIndex = data?.NextQuestionNumber
+        isLastQuestion = data?.isLastQuestion === true
+        if (!Number.isInteger(nextQuestionIndex)) {
+          throw new Error('The answer response did not contain a valid next question index.')
+        }
+      })
+
+      if (isLastQuestion || nextQuestionIndex >= questions.length) {
+        await handleFinishInterview()
+      } else if (questions[nextQuestionIndex]) {
+        setCurrentIndex(nextQuestionIndex)
+        setTextAnswer('')
+        setCodeAnswer(questions[nextQuestionIndex].starterCode || '')
+      } else {
+        throw new Error('The next question returned by the server was not found.')
+      }
+    } catch (error) {
+      setErrorMsg(error?.response?.data?.message || error.message || 'Failed to submit answer')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#fdeaea] flex items-center justify-center p-6">
+        <div className="bg-white rounded-2xl border border-[#f7d6d6] p-8 text-center shadow-sm max-w-sm w-full">
+          <div className="w-10 h-10 rounded-full border-4 border-rose-200 border-t-rose-600 animate-spin mx-auto mb-4" />
+          <h2 className="text-sm font-bold text-slate-900">Preparing AI Interview Room...</h2>
+          <p className="text-xs text-slate-500 mt-1">Loading questions and starting your session.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (evaluating) {
+    return (
+      <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-6">
+        <div className="bg-slate-800 rounded-2xl border border-slate-700 p-10 text-center max-w-md w-full shadow-xl">
+          <div className="w-12 h-12 rounded-full border-4 border-rose-500/30 border-t-rose-500 animate-spin mx-auto mb-5" />
+          <h2 className="text-lg font-extrabold">Evaluating Your Interview</h2>
+          <p className="text-xs text-slate-400 mt-2 leading-relaxed">NexHire AI is reviewing your responses and generating your scorecard.</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-[#fdeaea] flex flex-col font-sans">
+      <header className="bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-8 py-3.5">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <button onClick={() => navigate('/candidate/practice')} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Exit</button>
+            <div>
+              <h1 className="text-sm font-bold">{interview?.title || 'AI Practice Interview'}</h1>
+              <p className="text-[11px] text-slate-400">{interview?.interviewType} {interview?.difficulty && `• ${interview.difficulty}`}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">
+              Question {questions.length ? Math.min(currentIndex + 1, questions.length) : 0} of {questions.length}
+            </span>
+            <span className="px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold border bg-slate-800 text-emerald-300 border-slate-700">{formatClock(timeLeft)}</span>
+            <button onClick={handleFinishInterview} disabled={!session?._id} className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold">End &amp; Score</button>
+          </div>
+        </div>
+      </header>
+
+      {errorMsg && <div role="alert" className="max-w-7xl w-full mx-auto px-4 sm:px-8 pt-4"><div className="p-3 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">{errorMsg}</div></div>}
+
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section className="lg:col-span-5 flex flex-col gap-5">
+          <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-6 flex flex-col items-center justify-center gap-5 shadow-sm">
+            <div className={`relative w-40 h-40 rounded-full bg-slate-800 border-2 flex items-center justify-center ${isSpeaking ? 'border-rose-500' : 'border-slate-700'}`}>
+              <svg viewBox="0 0 200 200" className="w-36 h-36" aria-hidden="true">
+                <circle cx="100" cy="96" r="56" fill="#1e293b" stroke="#475569" strokeWidth="3" />
+                <path d="M 42 96 A 58 58 0 0 1 158 96" fill="none" stroke="#e11d48" strokeWidth="5" strokeLinecap="round" />
+                <rect x="36" y="84" width="12" height="28" rx="6" fill="#e11d48" />
+                <rect x="152" y="84" width="12" height="28" rx="6" fill="#e11d48" />
+                <circle cx="80" cy="86" r="6" fill="#f8fafc" /><circle cx="120" cy="86" r="6" fill="#f8fafc" />
+                <path d={isSpeaking ? 'M 84 118 Q 100 136 116 118 Z' : 'M 82 118 Q 100 125 118 118'} fill={isSpeaking ? '#fb7185' : 'none'} stroke="#f8fafc" strokeWidth="3.5" strokeLinecap="round" />
+              </svg>
+            </div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">{isSpeaking ? 'AI Interviewer Speaking...' : 'Listening for your answer'}</span>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => { if (currentQuestion?.questionText && window.speechSynthesis) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(currentQuestion.questionText)) } }} disabled={!currentQuestion} className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 disabled:opacity-50">Replay Question</button>
+              <button type="button" onClick={() => { setIsMuted((muted) => { if (!muted) window.speechSynthesis?.cancel(); return !muted }) }} className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200">{isMuted ? 'Unmute Voice' : 'Mute Voice'}</button>
+            </div>
+          </div>
+          <div className="bg-white rounded-2xl border border-[#f7d6d6] p-6 shadow-xs flex-1 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">Q{currentQuestion?.questionNumber || currentIndex + 1} • {currentQuestion?.type || 'Technical'}</span>
+              {currentQuestion?.answerType && <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-bold">Mode: {currentQuestion.answerType}</span>}
+            </div>
+            <h2 className="text-base font-bold text-slate-900 leading-relaxed">{currentQuestion?.questionText || 'No question loaded.'}</h2>
+            {currentQuestion?.testCases && <pre className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap font-mono">{currentQuestion.testCases}</pre>}
+          </div>
+        </section>
+
+        <section className="lg:col-span-7 bg-white rounded-2xl border border-[#f7d6d6] p-6 shadow-xs flex flex-col justify-between gap-5">
+          <div className="space-y-4 flex-1 flex flex-col">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div><h3 className="text-sm font-extrabold text-slate-900">Your Answer</h3><p className="text-xs text-slate-500">{isCodingQuestion ? 'Write your solution in the code editor below.' : 'Use the microphone or type your response.'}</p></div>
+              {isCodingQuestion ? (
+                <select value={codeLanguage} onChange={(event) => setCodeLanguage(event.target.value)} className="px-3 py-1.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-xs font-semibold text-slate-700">
+                  <option value="javascript">JavaScript</option><option value="python">Python</option><option value="java">Java</option><option value="cpp">C++</option>
+                </select>
+              ) : (
+                <button type="button" onClick={toggleRecording} disabled={submitting} className={`px-4 py-2 rounded-xl text-xs font-bold ${isRecording ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'} disabled:opacity-50`}>{isRecording ? 'Stop Recording' : 'Start Speaking'}</button>
+              )}
+            </div>
+            <textarea value={isCodingQuestion ? codeAnswer : textAnswer} onChange={(event) => isCodingQuestion ? setCodeAnswer(event.target.value) : setTextAnswer(event.target.value)} placeholder={isCodingQuestion ? '// Write your code here...' : 'Your spoken transcript or written response will appear here...'} disabled={!currentQuestion || submitting} className={`flex-1 min-h-[320px] w-full p-4 rounded-xl text-sm leading-relaxed outline-none border resize-none ${isCodingQuestion ? 'bg-slate-900 text-emerald-300 font-mono border-slate-800' : 'bg-[#fff9f9] text-slate-800 border-[#f7d6d6]'}`} />
+          </div>
+          <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
+            <span className="text-[11px] text-slate-400 font-medium">Note: Answers cannot be edited once submitted.</span>
+            <button type="button" onClick={onSubmitAnswer} disabled={submitting || !currentQuestion} className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold">
+              {submitting ? 'Submitting...' : currentIndex + 1 >= questions.length ? 'Finish & Get Report' : 'Submit Answer & Next →'}
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+  )
+}
+
+export default CandidateInterviewSession

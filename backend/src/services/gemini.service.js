@@ -55,7 +55,7 @@ ${topics && topics.length ? `- Core Focus Topics: ${topics}` : ""}
 - Total Session Duration: ${duration} minutes
 
 Requirements for the output:
-1. Progress logically: Start with 2-3 basic (standard) type questions(ex: introductional questions: "hello ${name}! tell us about yourself"), then move into deeper technical/other scenario questions depending on the interview category, and finish with a problem-solving question.
+1. Progress logically: Start with 2-3 basic (standard) type questions(ex: introductional questions: "hello ${name}! tell us about yourself"), then move into deeper technical/other scenario questions with follow-up questions depending on the interview category.
 2. Return ONLY a valid JSON array of objects. Do not include markdown code fences, backticks, or explanatory text.
 3. Each question object in the array MUST contain the following exact keys:
    - "questionNumber": (Integer starting from 1)

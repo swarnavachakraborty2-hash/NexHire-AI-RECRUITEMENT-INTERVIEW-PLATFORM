@@ -2,48 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api, { asyncHandler } from '../api/axios.js';
 
-const DUMMY_INTERVIEWS = [
-  {
-    _id: 'mock-1',
-    title: 'FullStack Developer Assessment',
-    mode: 'recruitment',
-    company: 'Ardent Collaborations',
-    interviewType: 'System Design & React',
-    difficulty: 'Intermediate',
-    duration: '45 mins',
-    status: 'Completed',
-    date: 'Nov 22, 2026',
-    overallScore: 88,
-    verdict: 'Recommended',
-  },
-  {
-    _id: 'mock-2',
-    title: 'Frontend Architecture Mock',
-    mode: 'practice',
-    company: 'NexHire AI Prep',
-    interviewType: 'Technical Mock',
-    difficulty: 'Advanced',
-    duration: '30 mins',
-    status: 'Completed',
-    date: 'Nov 19, 2026',
-    overallScore: 92,
-    verdict: 'Excellent',
-  },
-  {
-    _id: 'mock-3',
-    title: 'Behavioral & Leadership Readiness',
-    mode: 'practice',
-    company: 'NexHire AI Prep',
-    interviewType: 'Behavioral Fit',
-    difficulty: 'Intermediate',
-    duration: '25 mins',
-    status: 'Completed',
-    date: 'Nov 15, 2026',
-    overallScore: 85,
-    verdict: 'Qualified',
-  },
-];
-
 function CandidateProfile() {
   const navigate = useNavigate();
   const [candidateDetails, setCandidateDetails] = useState(null);
@@ -131,15 +89,17 @@ function CandidateProfile() {
       await asyncHandler(async () => {
         const res = await api.get("/interview/get-all-completed-jobs-interviews");
         if (res?.data?.data) {
-          setInterviews(res.data.data)
-          setInterviewsAttended(interviews.length)
+          const practiceSessions = res.data.data.filter((item) => item.mode === 'practice');
+          setInterviews(practiceSessions);
+          setInterviewsAttended(practiceSessions.length);
         }
-      })
+      });
     } catch (err) {
-      setInterviews([])
-      console.log("could not find any interviews", err)
+      setInterviews([]);
+      setInterviewsAttended(0);
+      console.log("could not find any interviews", err);
     }
-  }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -497,57 +457,85 @@ function CandidateProfile() {
                   )}
                 </div>
 
-                {/* AI Interviews & Mock Assessments Card */}
+                {/* AI Mock Sessions Card */}
                 <div className="bg-white rounded-2xl border border-[#f7d6d6] p-6 sm:p-7 shadow-sm">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
                     <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                       <svg className="w-5 h-5 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                       </svg>
-                      <span>AI Interviews & Mock Sessions</span>
+                      <span>AI Mock Sessions</span>
                     </h2>
                     <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
-                      {DUMMY_INTERVIEWS.length} Attended
+                      {interviews.length} Attended
                     </span>
                   </div>
 
-                  <div className="space-y-3">
-                    {DUMMY_INTERVIEWS.map((interview) => (
-                      <div
-                        key={interview._id}
-                        className="p-3.5 rounded-xl border border-[#f7d6d6] bg-[#fdeaea]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#fdeaea]/60 transition"
+                  {interviews.length === 0 ? (
+                    <div className="p-6 text-center rounded-xl border border-dashed border-[#f7d6d6] bg-[#fff9f9]">
+                      <p className="text-xs font-semibold text-slate-600">No completed AI mock sessions yet.</p>
+                      <button
+                        onClick={() => navigate('/candidate/practice')}
+                        className="mt-3 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer"
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-sm text-slate-900">{interview.title}</span>
-                            <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-white text-rose-700 border border-rose-200">
-                              {interview.mode === 'recruitment' ? 'Recruiter Round' : 'AI Practice'}
-                            </span>
+                        Start a Practice Session
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {interviews.map((interview) => (
+                        <div
+                          key={interview._id}
+                          className="p-3.5 rounded-xl border border-[#f7d6d6] bg-[#fdeaea]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#fdeaea]/60 transition"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-sm text-slate-900">{interview.title}</span>
+                              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-white text-rose-700 border border-rose-200">
+                                AI Practice
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+                              <span className="capitalize">{interview.interviewType || 'Technical'}</span>
+                              {interview.difficulty && (
+                                <>
+                                  <span>•</span>
+                                  <span>{interview.difficulty}</span>
+                                </>
+                              )}
+                              {interview.duration && (
+                                <>
+                                  <span>•</span>
+                                  <span>{interview.duration} mins</span>
+                                </>
+                              )}
+                              {interview.createdAt && (
+                                <>
+                                  <span>•</span>
+                                  <span>
+                                    {new Date(interview.createdAt).toLocaleDateString('en-US', {
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric',
+                                    })}
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 text-xs text-slate-500">
-                            <span>{interview.companyId}</span>
-                            <span>•</span>
-                            <span>{interview.duration}</span>
-                            <span>•</span>
-                            <span>{interview.date}</span>
-                          </div>
-                        </div>
 
-                        <div className="flex items-center gap-3 shrink-0">
-                          <div className="text-right">
-                            <div className="text-xs font-bold text-slate-900">{interview.overallScore}% Score</div>
-                            <div className="text-[10px] font-semibold text-emerald-600">{interview.verdict}</div>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <button
+                              onClick={() => navigate(`/candidate/practice/result/${interview._id}`)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#f7d6d6] hover:bg-rose-50 text-rose-600 transition shadow-xs cursor-pointer"
+                            >
+                              View Report
+                            </button>
                           </div>
-                          <button
-                            onClick={() => navigate('/candidate/practice')}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#f7d6d6] hover:bg-rose-50 text-rose-600 transition shadow-xs cursor-pointer"
-                          >
-                            Practice
-                          </button>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 

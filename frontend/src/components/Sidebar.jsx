@@ -68,10 +68,7 @@ export default function Sidebar() {
       asyncHandler(async function () {
         const res = await api.get("/notification/all")
         if (isMounted && res?.data?.data) {
-          const list = (res.data.data || []).filter(
-            (n) => n.type === 'JOB_APPLICATION' || !n.type
-          )
-          setNotifications(list)
+          setNotifications(res.data.data || [])
         }
       })
     } catch (error) {
@@ -81,7 +78,6 @@ export default function Sidebar() {
       isMounted = false
     }
   }, [])
-
 
 
 
@@ -180,11 +176,10 @@ export default function Sidebar() {
                 <span>Notifications</span>
               </div>
               {notifications.length > 0 && (
-                <span className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${
-                  notifications.some((n) => !n.isRead)
+                <span className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${notifications.some((n) => !n.isRead)
                     ? 'bg-rose-600 text-white border-rose-600'
                     : 'bg-[#fdeaea] text-rose-600 border-[#f7d6d6]'
-                }`}>
+                  }`}>
                   {notifications.filter((n) => !n.isRead).length || notifications.length}
                 </span>
               )}

@@ -47,21 +47,22 @@ export default function CandidateHome() {
     if (activeTab === "On-site" && job.method !== "On-site") return false;
     if (activeTab === "Full-time" && job.type !== "Full-time") return false;
     if (activeTab === "Part-time" && job.type !== "Part-time") return false;
-    // Search query filter
-    if (inputValue.trim()) {
-      const query = inputValue.toLowerCase().trim();
-      const titleMatch = job.title?.toLowerCase().includes(query);
-      const companyMatch = (
-        job.postedBy?.details?.company?.name ||
-        job.postedBy?.name ||
-        ""
-      ).toLowerCase().includes(query);
-      const descMatch = job.description?.toLowerCase().includes(query);
-      const skillMatch = job.requiredSkills?.some((s) => s.toLowerCase().includes(query));
-      const locationMatch = job.location?.toLowerCase().includes(query);
-      const typeMatch = job.type?.toLowerCase().includes(query)
-      return titleMatch || companyMatch || descMatch || skillMatch || locationMatch || typeMatch;
-    }
+    
+      // Search query filter
+      if (inputValue.trim()) {
+        const query = inputValue.toLowerCase().trim();
+        const titleMatch = job.title?.toLowerCase().includes(query);
+        const companyMatch = (
+          job.postedBy?.details?.company?.name ||
+          job.postedBy?.name ||
+          ""
+        ).toLowerCase().includes(query);
+        const descMatch = job.description?.toLowerCase().includes(query);
+        const skillMatch = job.requiredSkills?.some((s) => s.toLowerCase().includes(query));
+        const locationMatch = job.location?.toLowerCase().includes(query);
+        const typeMatch = job.type?.toLowerCase().includes(query)
+        return titleMatch || companyMatch || descMatch || skillMatch || locationMatch || typeMatch;
+      }
     return true;
   });
 

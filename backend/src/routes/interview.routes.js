@@ -13,6 +13,7 @@ route.post("/practice/:interviewId/start", authMiddleware, interviewControllers.
 route.post("/:sessionId/submit-answer/:questionId", authMiddleware, interviewControllers.submitAnswer)
 route.post("/result/:interviewId", authMiddleware, interviewControllers.getInterviewReport)
 route.get("/get-all-jobs-interviews", authMiddleware, interviewControllers.getAllJobsInterviews)
+route.get("/get-all-completed-jobs-interviews", authMiddleware, interviewControllers.getAllCompletedJobsInterviews)
 route.delete("/candidate/delete-interview/:interviewId", authMiddleware, interviewControllers.deleteCandidateInterview)
 
 //recruiter

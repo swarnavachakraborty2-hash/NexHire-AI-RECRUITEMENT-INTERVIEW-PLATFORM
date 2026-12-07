@@ -477,7 +477,8 @@ const getCandidateInterviewReport = asyncHandler(async function (req, res) {
         strengths: report.strengths,
         weaknesses: report.weaknesses,
         recommendations: report.recommendations,
-        feedBackSummary: report.feedbackSummary
+        feedBackSummary: report.feedbackSummary,
+        recruiterDecision: report.finalDecision
     })
 
     if (!evaluation) {
@@ -548,9 +549,92 @@ const getAllJobsInterviews = asyncHandler(async function (req, res) {
     )
 })
 
+
+const getAllCompletedJobsInterviews = asyncHandler(async function (req, res) {
+    const candidateId = req.user._id
+
+    const interviews = await interviewModel.aggregate([
+        {
+            $match: {
+                candidateId: new mongoose.Types.ObjectId(candidateId),
+                mode: "practice",
+                status: "completed"
+            }
+        },
+        {
+            $lookup: {
+                from: "jobs",
+                localField: "jobId",
+                foreignField: "_id",
+                as: "jobId",
+                pipeline: [
+                    {
+                        $project: {
+                            title: 1,
+                            type: 1,
+                            method: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $lookup: {
+                from: "companies",
+                localField: "companyId",
+                foreignField: "_id",
+                as: "companyId",
+                pipeline: [
+                    {
+                        $project: {
+                            name: 1,
+                            logo: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $lookup: {
+                from: "evaluations",
+                localField: "_id",
+                foreignField: "interviewId",
+                as: "report",
+                pipeline: [
+                    {
+                        $project: {
+                            overallScore: 1,
+                            recruiterDecision: 1
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $unwind: "$overallScore"
+        },
+        {
+            $addFields: {
+                overallScore: "$report.overallScore",
+                verdict: "$report.recruiterDecision",
+                jobId: { $first: "$jobId" },
+                companyId: { $first: "$companyId" }
+            }
+        },
+        {
+            $sort: { createdAt: -1 }
+        }
+    ])
+
+    return res.status(200).json(
+        new apiResponse(200, "interviews fetched successfully", interviews)
+    )
+})
+
+
+
 const deleteRecruiterInterview = asyncHandler(async function (req, res) {
     const { interviewId, companyId } = req.params
-    const userId = req.user._id
 
     await interviewModel.findOneAndDelete({
         mode: "recruitment",
@@ -591,5 +675,6 @@ export default {
     getCandidateInterviewReport,
     getAllJobsInterviews,
     deleteRecruiterInterview,
-    deleteCandidateInterview
+    deleteCandidateInterview,
+    getAllCompletedJobsInterviews
 }

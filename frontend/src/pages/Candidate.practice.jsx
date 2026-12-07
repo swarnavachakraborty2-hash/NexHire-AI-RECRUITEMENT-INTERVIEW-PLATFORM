@@ -102,6 +102,19 @@ function CandidatePractice() {
     }
   }
 
+  const handleDeleteInterview = async (interviewId) => {
+    try {
+      await asyncHandler(async () => {
+        const res = await api.delete(`/interview/candidate/delete-interview/${interviewId}`)
+        if (res?.data?.statusCode === 200) {
+          setInterviews((prev) => prev.filter((i) => i._id.toString() !== interviewId.toString()))
+        }
+      })
+    } catch (error) {
+      comsole.log("could not delete interview", err)
+    }
+  }
+
   const counts = {
     all: interviews.length,
     draft: interviews.filter((i) => !i.status || i.status?.toLowerCase() === 'draft').length,
@@ -553,11 +566,10 @@ function CandidatePractice() {
                         key={mode}
                         type="button"
                         onClick={() => toggleAnswerMode(mode)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold border capitalize transition cursor-pointer ${
-                          selected
-                            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                            : 'bg-[#fff9f9] text-slate-600 border-[#f7d6d6] hover:border-rose-300'
-                        }`}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold border capitalize transition cursor-pointer ${selected
+                          ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                          : 'bg-[#fff9f9] text-slate-600 border-[#f7d6d6] hover:border-rose-300'
+                          }`}
                       >
                         {selected ? `✓ ${mode}` : mode}
                       </button>

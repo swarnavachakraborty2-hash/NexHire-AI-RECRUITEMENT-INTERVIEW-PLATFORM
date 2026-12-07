@@ -52,7 +52,8 @@ function CandidateProfile() {
   const [totalApplicationsAccepted, setTotalApplicationsAccepted] = useState(0);
   const [totalApplicationsRejected, setTotalApplicationsRejected] = useState(0);
   const [totalApplicationsDue, setTotalApplicationsDue] = useState(0);
-  const [interviewsAttended, setInterviewsAttended] = useState(DUMMY_INTERVIEWS.length);
+  const [interviews, setInterviews] = useState([])
+  const [interviewsAttended, setInterviewsAttended] = useState(interviews.length);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState(null);
 
@@ -125,10 +126,25 @@ function CandidateProfile() {
     }
   };
 
+  const fetchInterviews = async () => {
+    try {
+      await asyncHandler(async () => {
+        const res = await api.get("/interview/get-all-completed-jobs-interviews");
+        if (res?.data?.data) {
+          setInterviews(res.data.data)
+          setInterviewsAttended(interviews.length)
+        }
+      })
+    } catch (err) {
+      setInterviews([])
+      console.log("could not find any interviews", err)
+    }
+  }
+
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
-    Promise.all([fetchUser(), fetchApplications(), fetchCandidateDetails()])
+    Promise.all([fetchUser(), fetchApplications(), fetchCandidateDetails(), fetchInterviews()])
       .catch((error) => {
         if (isMounted) setErr(error.message || 'Failed to load profile details');
       })
@@ -509,7 +525,7 @@ function CandidateProfile() {
                             </span>
                           </div>
                           <div className="flex items-center gap-2 text-xs text-slate-500">
-                            <span>{interview.company}</span>
+                            <span>{interview.companyId}</span>
                             <span>•</span>
                             <span>{interview.duration}</span>
                             <span>•</span>

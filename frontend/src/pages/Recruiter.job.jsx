@@ -226,27 +226,29 @@ export default function RecruiterJob() {
       {/* ── Main Container ─────────────────────────────────────────────────── */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         {/* Back Navigation */}
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={() => navigate('/recruiter/home')}
-            className="px-3.5 py-2 rounded-xl bg-white border border-[#f7d6d6] text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition inline-flex items-center gap-1.5 cursor-pointer text-xs font-bold shadow-2xs"
+            className="px-3.5 py-2 rounded-xl bg-white border border-[#f7d6d6] text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
             <span>Back to Dashboard</span>
           </button>
+
+          <button
+            onClick={() => {
+              // TODO: open the create-interview flow
+            }}
+            className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-xs"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Create Interview</span>
+          </button>
         </div>
-        <button
-          onClick={() => {
-          }}
-          className="w-full py-2.5 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition mx-auto cursor-pointer shadow-xs"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>Create Interview</span>
-        </button>
         {/* Error message */}
         {errorMsg && (
           <div className="p-4 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold">
@@ -355,8 +357,8 @@ export default function RecruiterJob() {
           <button
             onClick={() => setActiveTab('all')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'all'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50 hover:text-rose-600'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-rose-50 hover:text-rose-600'
               }`}
           >
             <span>All Candidates</span>
@@ -369,8 +371,8 @@ export default function RecruiterJob() {
           <button
             onClick={() => setActiveTab('due')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'due'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-amber-50 hover:text-amber-700'
+              ? 'bg-amber-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-amber-50 hover:text-amber-700'
               }`}
           >
             <span className="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -384,8 +386,8 @@ export default function RecruiterJob() {
           <button
             onClick={() => setActiveTab('accepted')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'accepted'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+              ? 'bg-emerald-600 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
               }`}
           >
             <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -399,8 +401,8 @@ export default function RecruiterJob() {
           <button
             onClick={() => setActiveTab('rejected')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${activeTab === 'rejected'
-                ? 'bg-rose-700 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700'
+              ? 'bg-rose-700 text-white shadow-xs'
+              : 'text-slate-600 hover:bg-rose-50 hover:text-rose-700'
               }`}
           >
             <span className="w-2 h-2 rounded-full bg-rose-400"></span>

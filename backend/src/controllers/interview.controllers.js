@@ -611,12 +611,9 @@ const getAllCompletedJobsInterviews = asyncHandler(async function (req, res) {
             }
         },
         {
-            $unwind: "$overallScore"
-        },
-        {
             $addFields: {
-                overallScore: "$report.overallScore",
-                verdict: "$report.recruiterDecision",
+                overallScore: { $first: "$report.overallScore" },
+                verdict: { $first: "$report.recruiterDecision" },
                 jobId: { $first: "$jobId" },
                 companyId: { $first: "$companyId" }
             }
@@ -654,7 +651,7 @@ const deleteCandidateInterview = asyncHandler(async function (req, res) {
     await interviewModel.findOneAndDelete({
         mode: "practice",
         candidateId: userId,
-        interviewId
+        _id: interviewId
     })
 
     return res.status(200).json(

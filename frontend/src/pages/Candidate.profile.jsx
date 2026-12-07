@@ -525,6 +525,11 @@ function CandidateProfile() {
                           </div>
 
                           <div className="flex items-center gap-3 shrink-0">
+                            {interview.overallScore != null && (
+                              <div className="text-right">
+                                <div className="text-xs font-bold text-slate-900">{interview.overallScore}% Score</div>
+                              </div>
+                            )}
                             <button
                               onClick={() => navigate(`/candidate/practice/result/${interview._id}`)}
                               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#f7d6d6] hover:bg-rose-50 text-rose-600 transition shadow-xs cursor-pointer"

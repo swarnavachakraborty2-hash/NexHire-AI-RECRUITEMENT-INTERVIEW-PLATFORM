@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios.js'
 import { ClearAccessToken } from '../api/memory.tokenStore.js'
 import NotificationModal from '../components/Notification.modal'
@@ -85,12 +85,13 @@ function getStatusBadge(status) {
 
 export default function RecruiterHome() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   // Recruiter user data
   const [currUser, setCurrUser] = useState()
 
   // Navigation: 'jobs' | 'interviews' | 'profile'
-  const [activeTab, setActiveTab] = useState('jobs')
+  const [activeTab, setActiveTab] = useState(location.state?.activeTab || 'jobs')
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   // Recruiter's posted jobs
@@ -156,19 +157,15 @@ export default function RecruiterHome() {
 //fetch interviews
   useEffect(() => {
     let isMounted = true
-    let companyId = null
-    asyncHandler(async function () {
-      const res = await api.get("/company/my-company")
-      if (isMounted && res.data.data) {
-        companyId = res.data.data.companyId._id
-      }
-    })
     const fetchMyInterviews = async () => {
       try {
         setInterviewsLoading(true)
         await asyncHandler(async () => {
+          const companyRes = await api.get("/company/my-company")
+          const companyId = companyRes?.data?.data?.companyId?._id
+          if (!companyId) return
           const res = await api.get(`/interview/recruitment/company-interviews/${companyId}`)
-          if (isMounted && res.data.data) {
+          if (isMounted && res?.data?.data) {
             setInterviews(res.data.data)
           }
         })
@@ -240,16 +237,57 @@ export default function RecruiterHome() {
     navigate('/')
   }
 
-  const onCreateJob = async () => {
+  // Create Job Modal state
+  const [showCreateJobModal, setShowCreateJobModal] = useState(false)
+  const [creatingJob, setCreatingJob] = useState(false)
+  const [createJobError, setCreateJobError] = useState('')
+  const [jobForm, setJobForm] = useState({
+    title: '',
+    description: '',
+    type: 'Full-time',
+    method: 'Remote',
+    experience: '',
+    location: '',
+    salary: '',
+    requiredSkills: '',
+    vacancies: 1,
+  })
+
+  const onCreateJob = async (e) => {
+    e.preventDefault()
+    setCreatingJob(true)
+    setCreateJobError('')
     try {
       await asyncHandler(async () => {
-        const res = await api.create("/job/job-post", {})
-        if (res.data.data) {
-          setMyJobs((prev) => ([res.data.data, ...prev]))
+        const res = await api.post('/job/job-post', {
+          ...jobForm,
+          vacancies: Number(jobForm.vacancies) || 1,
+          requiredSkills: jobForm.requiredSkills
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        })
+        if (res?.data?.data) {
+          setMyJobs((prev) => [res.data.data, ...prev])
+          setShowCreateJobModal(false)
+          setJobForm({
+            title: '',
+            description: '',
+            type: 'Full-time',
+            method: 'Remote',
+            experience: '',
+            location: '',
+            salary: '',
+            requiredSkills: '',
+            vacancies: 1,
+          })
         }
       })
     } catch (error) {
-      console.log("could not create job", error)
+      setCreateJobError(error?.response?.data?.message || 'Could not create job')
+      console.log('could not create job', error)
+    } finally {
+      setCreatingJob(false)
     }
   }
 
@@ -268,8 +306,8 @@ export default function RecruiterHome() {
     },
     {
       label: 'AI Interviews Held',
-      value: DUMMY_INTERVIEWS.length.toString(),
-      change: `${DUMMY_INTERVIEWS.filter(i => i.status === 'Completed').length} completed`,
+      value: interviews.length.toString(),
+      change: `${interviews.filter((i) => i.status?.toLowerCase() === 'completed').length} completed`,
       icon: (
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
           <rect x="4" y="4" width="16" height="16" rx="2" />
@@ -353,7 +391,7 @@ export default function RecruiterHome() {
                 <span>AI Interviews</span>
               </div>
               <span className="text-xs font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded-md">
-                {DUMMY_INTERVIEWS.length}
+                {interviews.length}
               </span>
             </div>
 
@@ -394,7 +432,8 @@ export default function RecruiterHome() {
 
           <button
             onClick={() => {
-              onCreateJob()
+              setCreateJobError('')
+              setShowCreateJobModal(true)
             }}
             className="px-4 py-2.5 w-53 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto "
           >
@@ -490,7 +529,8 @@ export default function RecruiterHome() {
 
           {activeTab == "jobs" && <button
             onClick={() => {
-              onCreateJob()
+              setCreateJobError('')
+              setShowCreateJobModal(true)
             }}
             className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto"
           >
@@ -591,8 +631,8 @@ export default function RecruiterHome() {
                       </div>
                     </div>
 
-                    {/* Job Actions: Click View to Navigate to /recruiter/jobs/:id */}
-                    <div className="flex items-center gap-2.5 flex-shrink-0">
+                    {/* Job Actions: Click View or Delete */}
+                    <div className="flex items-center gap-2 flex-shrink-0">
                       <button
                         onClick={() => navigate(`/recruiter/jobs/${job._id}`)}
                         className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
@@ -600,6 +640,16 @@ export default function RecruiterHome() {
                         <span>View</span>
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteJob(job._id)}
+                        className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer"
+                        title="Delete job"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                         </svg>
                       </button>
                     </div>
@@ -626,51 +676,93 @@ export default function RecruiterHome() {
             </div>
 
             <div className="divide-y divide-slate-100">
-              {DUMMY_INTERVIEWS.map((interview) => (
-                <div key={interview._id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-rose-50/20 transition">
-                  <div className="flex items-start gap-4">
-                    <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center font-bold text-xs flex-shrink-0">
-                      AI
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-slate-900 text-sm">{interview.candidateName}</h3>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${getStatusBadge(interview.status)}`}>
-                          {interview.status}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {interview.jobTitle} &bull; <span className="font-medium text-slate-700">{interview.interviewType}</span> &bull; {interview.duration}
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Conducted on {interview.date} &bull; Difficulty: {interview.difficulty}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-4 justify-between md:justify-end">
-                    {interview.score !== null ? (
-                      <div className="text-right">
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase block">AI Match Score</span>
-                        <span className="text-sm font-extrabold text-rose-600">{interview.score}%</span>
-                        {interview.verdict && (
-                          <span className="text-[10px] font-bold text-emerald-600 block">{interview.verdict}</span>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="text-right">
-                        <span className="text-xs font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md inline-block">
-                          Awaiting Evaluation
-                        </span>
-                      </div>
-                    )}
-
-                    <button className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer transition">
-                      View Dossier
-                    </button>
-                  </div>
+              {interviewsLoading ? (
+                <div className="p-10 text-center text-xs text-slate-400 font-medium">
+                  Loading company interviews...
                 </div>
-              ))}
+              ) : interviews.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-400 font-medium">
+                  No recruitment interviews created yet. Open any job to schedule an interview for a shortlisted candidate.
+                </div>
+              ) : (
+                interviews.map((interview) => {
+                  const candidateName = interview.candidateId?.name || 'Candidate'
+                  const candidateEmail = interview.candidateId?.email || ''
+                  const candidateAvatar =
+                    interview.candidateId?.avatar ||
+                    `${DEFAULT_AVATAR}&name=${encodeURIComponent(candidateName)}`
+                  const candidateIdVal = interview.candidateId?._id || interview.candidateId
+                  const createdDate = interview.createdAt
+                    ? new Date(interview.createdAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    : ''
+
+                  return (
+                    <div key={interview._id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-rose-50/20 transition">
+                      <div className="flex items-start gap-4">
+                        <img
+                          src={candidateAvatar}
+                          alt={candidateName}
+                          onError={(e) => {
+                            e.currentTarget.src = `${DEFAULT_AVATAR}&name=${encodeURIComponent(candidateName)}`
+                          }}
+                          className="w-10 h-10 rounded-xl object-cover border border-rose-200 flex-shrink-0"
+                        />
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-bold text-slate-900 text-sm">{interview.title}</h3>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border capitalize ${getStatusBadge(interview.status)}`}>
+                              {interview.status || 'draft'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 mt-0.5 font-medium">
+                            {candidateName}{candidateEmail ? ` (${candidateEmail})` : ''}
+                          </p>
+                          <p className="text-[11px] text-slate-500 mt-0.5 capitalize">
+                            {interview.interviewType} &bull; {interview.difficulty} &bull; {interview.duration} mins
+                            {createdDate ? ` • Created ${createdDate}` : ''}
+                          </p>
+                          {Array.isArray(interview.answerModes) && interview.answerModes.length > 0 && (
+                            <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                              {interview.answerModes.map((mode, idx) => (
+                                <span key={idx} className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold capitalize">
+                                  {mode}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 justify-end shrink-0">
+                        {interview.status?.toLowerCase() === 'completed' && (
+                          <button
+                            onClick={() =>
+                              navigate(`/recruiter/job/${interview.jobId}/${interview.companyId}/${candidateIdVal}/${interview._id}/report`)
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer transition"
+                          >
+                            View Report
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteInterview(interview._id)}
+                          className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition cursor-pointer"
+                          title="Delete interview"
+                        >
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })
+              )}
             </div>
           </div>
         )}
@@ -810,6 +902,173 @@ export default function RecruiterHome() {
         notifications={notifications}
         setNotifications={setNotifications}
       />
+
+      {/* ── Create Job Modal ────────────────────────────────────────────────────── */}
+      {showCreateJobModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => !creatingJob && setShowCreateJobModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#f7d6d6] shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 bg-slate-900 text-white flex items-center justify-between sticky top-0">
+              <div>
+                <h2 className="text-base font-extrabold">Post a New Job</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Fill in the role details to publish on NexHire.</p>
+              </div>
+              <button
+                type="button"
+                disabled={creatingJob}
+                onClick={() => setShowCreateJobModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={onCreateJob} className="p-5 sm:p-6 space-y-4">
+              {createJobError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {createJobError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Job Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={jobForm.title}
+                  onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })}
+                  placeholder="e.g. Full Stack Developer"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none focus:border-rose-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Description *</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={jobForm.description}
+                  onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })}
+                  placeholder="Describe responsibilities and requirements..."
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none focus:border-rose-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Job Type *</label>
+                  <select
+                    value={jobForm.type}
+                    onChange={(e) => setJobForm({ ...jobForm, type: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  >
+                    <option value="Full-time">Full-time</option>
+                    <option value="Part-time">Part-time</option>
+                    <option value="Internship">Internship</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Work Mode *</label>
+                  <select
+                    value={jobForm.method}
+                    onChange={(e) => setJobForm({ ...jobForm, method: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  >
+                    <option value="Remote">Remote</option>
+                    <option value="On-site">On-site</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Experience *</label>
+                  <input
+                    type="text"
+                    required
+                    value={jobForm.experience}
+                    onChange={(e) => setJobForm({ ...jobForm, experience: e.target.value })}
+                    placeholder="e.g. 2+ years"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Location *</label>
+                  <input
+                    type="text"
+                    required
+                    value={jobForm.location}
+                    onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })}
+                    placeholder="e.g. Bengaluru / Remote"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Salary</label>
+                  <input
+                    type="text"
+                    value={jobForm.salary}
+                    onChange={(e) => setJobForm({ ...jobForm, salary: e.target.value })}
+                    placeholder="e.g. 12-18 LPA"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Vacancies *</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={jobForm.vacancies}
+                    onChange={(e) => setJobForm({ ...jobForm, vacancies: e.target.value })}
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Required Skills * (comma-separated)</label>
+                <input
+                  type="text"
+                  required
+                  value={jobForm.requiredSkills}
+                  onChange={(e) => setJobForm({ ...jobForm, requiredSkills: e.target.value })}
+                  placeholder="e.g. React, Node.js, MongoDB"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={creatingJob}
+                  onClick={() => setShowCreateJobModal(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingJob}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                >
+                  {creatingJob ? 'Publishing...' : 'Publish Job'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

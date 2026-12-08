@@ -38,7 +38,7 @@ export default function RecruiterJob() {
   const [candidateId, setCandidateId] = useState(null)
 
   const [showForm, setShowForm] = useState(false)
-  const [company, setCompany] = useState({})
+  const [companyId, setCompanyId] = useState({})
   const [isCreating, setIsCreating] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [createError, setCreateError] = useState('')
@@ -123,7 +123,7 @@ export default function RecruiterJob() {
         await asyncHandler(async () => {
           const res = await api.get('/company/my-company')
           if (isMounted) {
-            setCompany(res.data.data.companyId)
+            setCompanyId(res.data.data.companyId._id)
           }
         })
       } catch (err) {
@@ -189,7 +189,7 @@ export default function RecruiterJob() {
     try {
       setShowDropdown(true)
       await asyncHandler(async () => {
-        await api.get(`/interview/shortlisted-candidates/${id}`)
+        await api.get(`/job/shortlisted-candidates/${id}`)
           .then((res) => {
             if (res?.data?.data) {
               setDropdownCandidates(res.data.data)
@@ -210,7 +210,7 @@ export default function RecruiterJob() {
     try {
       setShowinterviewdCandidatesDropDown(true)
       await asyncHandler(async () => {
-        const res = await api.get(`/interview/recruitment/job-interviewed-candidates/${company._id}/${id}`)
+        const res = await api.get(`/interview/recruitment/job-interviewed-candidates/${companyId}/${id}`)
           setInterviewedCandidates(res.data.data)
       })
     } catch (err) {
@@ -230,7 +230,7 @@ export default function RecruiterJob() {
     setCreateError('')
     try {
       await asyncHandler(async () => {
-        const res = await api.post(`/interview/recruitment/create-interview/${company._id}/${id}/${candidateForInterview}`, {
+        const res = await api.post(`/interview/recruitment/create-interview/${companyId}/${id}/${candidateForInterview}`, {
           title: title.trim(),
           interviewType,
           difficulty,
@@ -240,9 +240,11 @@ export default function RecruiterJob() {
         })
         if (res?.data?.data) {
           setIsCreating(false)
-          resetCreateForm()
+          setTitle('')
+          setTopics('')
+          setAnswerModes([])
           setShowForm(false)
-          navigate("/recruiter/interviews")
+          navigate('/recruiter/home', { state: { activeTab: 'interviews' } })
         }
       })
     } catch (error) {
@@ -364,9 +366,7 @@ export default function RecruiterJob() {
           </button>
 
           <button
-            onClick={() => {
-              // TODO: open the job interviews view
-            }}
+            onClick={() => onViewInterviews()}
             className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-white hover:bg-rose-50 text-rose-600 border border-[#f7d6d6] text-xs font-bold rounded-xl transition cursor-pointer shadow-xs"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -654,6 +654,290 @@ export default function RecruiterJob() {
           </div>
         )}
       </main>
+
+      {/* ── Eligible Candidates Dropdown Modal (for Create Interview) ─────────── */}
+      {showDropdown && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => setShowDropdown(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#f7d6d6] shadow-xl w-full max-w-md overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-extrabold">Select Eligible Candidate</h3>
+                <p className="text-[11px] text-slate-400">Accepted / shortlisted applicants for this job</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDropdown(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              {dropdownCandidates.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400 font-medium">
+                  No accepted/shortlisted candidates available yet.
+                </div>
+              ) : (
+                dropdownCandidates.map((cand) => {
+                  const candId = cand.candidateId || cand._id
+                  return (
+                    <button
+                      key={cand._id || candId}
+                      type="button"
+                      onClick={() => onclickEligibleCandidate(candId)}
+                      className="w-full p-4 flex items-center justify-between gap-3 hover:bg-rose-50/50 transition text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={cand.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand.name || 'Candidate')}`}
+                          alt={cand.name}
+                          className="w-9 h-9 rounded-xl object-cover border border-rose-200 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">{cand.name || 'Candidate'}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{cand.email || ''}</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold text-rose-600 shrink-0">Select &rarr;</span>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Interviewed Candidates Dropdown Modal (for View Interviews) ───────── */}
+      {showinterviewdCandidatesDropDown && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => setShowinterviewdCandidatesDropDown(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#f7d6d6] shadow-xl w-full max-w-md overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-extrabold">Interviewed Candidates</h3>
+                <p className="text-[11px] text-slate-400">Select a candidate to view their interviews</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowinterviewdCandidatesDropDown(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              {interviewdCandidates.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400 font-medium">
+                  No candidates have been interviewed for this job yet.
+                </div>
+              ) : (
+                interviewdCandidates.map((item) => {
+                  const cand = item.candidate || item.candidateId || item
+                  const candId = cand?._id || item._id
+                  return (
+                    <button
+                      key={candId}
+                      type="button"
+                      onClick={() => {
+                        setShowinterviewdCandidatesDropDown(false)
+                        navigate(`/recruiter/job/${id}/${companyId}/${candId}`)
+                      }}
+                      className="w-full p-4 flex items-center justify-between gap-3 hover:bg-rose-50/50 transition text-left cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <img
+                          src={cand?.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand?.name || 'Candidate')}`}
+                          alt={cand?.name || 'Candidate'}
+                          className="w-9 h-9 rounded-xl object-cover border border-rose-200 shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">{cand?.name || 'Candidate'}</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {cand?.email || ''} {item.totalInterviews ? `• ${item.totalInterviews} interview(s)` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold text-rose-600 shrink-0">View &rarr;</span>
+                    </button>
+                  )
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Create Recruitment Interview Form Modal ───────────────────────────── */}
+      {showForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          onClick={() => !submitting && setShowForm(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-[#f7d6d6] shadow-xl w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-extrabold">Schedule AI Interview</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Configure the interview for the selected candidate.</p>
+              </div>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setShowForm(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={onCreateInterview} className="p-5 sm:p-6 space-y-4">
+              {createError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                  {createError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Interview Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Technical Round 1"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none focus:border-rose-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Interview Type *</label>
+                  <select
+                    required
+                    value={interviewType}
+                    onChange={(e) => setInterviewType(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  >
+                    <option value="technical">Technical</option>
+                    <option value="verbal">Verbal</option>
+                    <option value="behavioral">Behavioral</option>
+                    <option value="communicational">Communicational</option>
+                    <option value="situational">Situational</option>
+                    <option value="competency-based">Competency-Based</option>
+                    <option value="strengths-based">Strengths-Based</option>
+                    <option value="brain-teasers">Brain-Teasers</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">Difficulty *</label>
+                  <select
+                    required
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                  >
+                    <option value="Junior">Junior</option>
+                    <option value="Mid-Level">Mid-Level</option>
+                    <option value="Senior">Senior</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Duration (minutes) *</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={120}
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Answer Modes (Optional)</label>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {['audio', 'text', 'coding'].map((mode) => {
+                    const selected = answerModes.includes(mode)
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() =>
+                          setAnswerModes((prev) =>
+                            prev.includes(mode) ? prev.filter((m) => m !== mode) : [...prev, mode]
+                          )
+                        }
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold border capitalize transition cursor-pointer ${
+                          selected
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-[#fff9f9] text-slate-600 border-[#f7d6d6] hover:border-rose-300'
+                        }`}
+                      >
+                        {selected ? `✓ ${mode}` : mode}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">Topics (Optional)</label>
+                <input
+                  type="text"
+                  value={topics}
+                  onChange={(e) => setTopics(e.target.value)}
+                  placeholder="e.g. React, Node.js, MongoDB"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-sm outline-none"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setShowForm(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer shadow-sm"
+                >
+                  {submitting ? 'Creating Interview...' : 'Create Interview'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

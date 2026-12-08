@@ -16,6 +16,8 @@ import RecruiterProfile from './pages/Recruiter.profile'
 import CandidatePracticeSession from './pages/Candidate.practice.session'
 import CandidatePracticeResult from './pages/Candidate.practice.result'
 import CandidateInterviewSession from './pages/Candidate.interview.session'
+import RecruiterCandidateInterviews from './pages/Recruiter.candidate.interviews'
+import RecruiterCandidateReport from './pages/Recruiter.candidate.report'
 
 function App() {
   return (
@@ -31,8 +33,8 @@ function App() {
         <Route path="/recruiter/profile" element={<RecruiterProfile />} />
         <Route path="/recruiter/jobs/:id" element={<RecruiterJob />} />
         <Route path="/recruiter/job/:id" element={<RecruiterJob />} />
-        <Route path="/recruiter/job/:id/:candidateId" element={<RecruiterJob />} />
-        <Route path="/recruiter/job/:id/:candidateId/report" element={<RecruiterJob />} />
+        <Route path="/recruiter/job/:id/:companyId/:candidateId" element={<RecruiterCandidateInterviews />} />
+        <Route path="/recruiter/job/:id/:companyId/:candidateId/:interviewId/report" element={<RecruiterCandidateReport />} />
 
         {/* Candidate Portal */}
         <Route path="/candidate" element={<Sidebar />}>

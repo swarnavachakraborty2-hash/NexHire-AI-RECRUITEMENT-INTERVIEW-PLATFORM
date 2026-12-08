@@ -347,7 +347,8 @@ const getShortlistedCandidates = asyncHandler(async function (req, res) {
                 pipeline: [
                     {
                         $project: {
-                            username: 1,
+                            name: 1,
+                            email: 1,
                             avatar: 1,
                             _id: 1
                         }
@@ -368,7 +369,7 @@ const getShortlistedCandidates = asyncHandler(async function (req, res) {
     ])
 
     if (!shortlistedCandidates?.length) {
-        throw new apiError("no shortlisted candidates found yet")
+        throw new apiError(400, "no shortlisted candidates found yet")
     }
 
     return res.status(200).json(

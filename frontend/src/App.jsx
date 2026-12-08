@@ -31,6 +31,8 @@ function App() {
         <Route path="/recruiter/profile" element={<RecruiterProfile />} />
         <Route path="/recruiter/jobs/:id" element={<RecruiterJob />} />
         <Route path="/recruiter/job/:id" element={<RecruiterJob />} />
+        <Route path="/recruiter/job/:id/:candidateId" element={<RecruiterJob />} />
+        <Route path="/recruiter/job/:id/:candidateId/report" element={<RecruiterJob />} />
 
         {/* Candidate Portal */}
         <Route path="/candidate" element={<Sidebar />}>

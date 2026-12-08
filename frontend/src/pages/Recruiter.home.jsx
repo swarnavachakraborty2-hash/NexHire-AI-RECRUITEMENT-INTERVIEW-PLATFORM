@@ -97,9 +97,14 @@ export default function RecruiterHome() {
   const [myJobs, setMyJobs] = useState([])
   const [jobsLoading, setJobsLoading] = useState(true)
 
+  const [interviews, setInterviews] = useState([])
+  const [interviewsLoading, setInterviewsLoading] = useState(false)
+
   // Notifications state
   const [notifications, setNotifications] = useState([])
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false)
+
+  const [showForm, setShowForm] = useState(false)
 
   // Create Interview modal state
   const [createInterviewModal, setCreateInterviewModal] = useState(false)
@@ -147,6 +152,59 @@ export default function RecruiterHome() {
     return () => { isMounted = false }
   }, [])
 
+
+//fetch interviews
+  useEffect(() => {
+    let isMounted = true
+    let companyId = null
+    asyncHandler(async function () {
+      const res = await api.get("/company/my-company")
+      if (isMounted && res.data.data) {
+        companyId = res.data.data.companyId._id
+      }
+    })
+    const fetchMyInterviews = async () => {
+      try {
+        setInterviewsLoading(true)
+        await asyncHandler(async () => {
+          const res = await api.get(`/interview/recruitment/company-interviews/${companyId}`)
+          if (isMounted && res.data.data) {
+            setInterviews(res.data.data)
+          }
+        })
+      } catch (err) {
+        console.error('Failed to load interviews:', err)
+      } finally {
+        if (isMounted) setInterviewsLoading(false)
+      }
+    }
+    fetchMyInterviews()
+    return () => { isMounted = false }
+  }, [])
+
+
+  const handleDeleteJob = async (id) => {
+    try {
+      await asyncHandler(async () => {
+        setMyJobs((prev) => prev.filter((job) => job._id.toString() !== id.toString()))
+        await api.delete(`/job/delete-job/${id}`)
+      })
+    } catch (error) {
+      console.log("could not delete job", error)
+    }
+  }
+
+  const handleDeleteInterview = async (id) => {
+    try {
+      await asyncHandler(async () => {
+        setInterviews((prev) => prev.filter((interview) => interview._id.toString() !== id.toString()))
+        await api.delete(`/interview/recruiter/delete-interview/${id}`)
+      })
+    } catch (error) {
+      console.log("could not delete interview", error)
+    }
+  }
+
   // 3. Fetch recruiter notifications
   useEffect(() => {
     let isMounted = true
@@ -174,14 +232,27 @@ export default function RecruiterHome() {
       await asyncHandler(async () => {
         await api.get('/user/logout')
       })
-    } catch {
-      // Continue cleanup even if network fails
+    } catch (err) {
+      navigate('/')
+      console.log("error:", err)
     }
     ClearAccessToken()
     navigate('/')
   }
 
-  const onCreateJob = asyncHandler()
+  const onCreateJob = async () => {
+    try {
+      await asyncHandler(async () => {
+        const res = await api.create("/job/job-post", {})
+        if (res.data.data) {
+          setMyJobs((prev) => ([res.data.data, ...prev]))
+        }
+      })
+    } catch (error) {
+      console.log("could not create job", error)
+    }
+  }
+
 
   // Stats: Kept ONLY Active Job Openings and AI Interviews Held
   const stats = [
@@ -306,11 +377,10 @@ export default function RecruiterHome() {
                 <span>Notifications</span>
               </div>
               {notifications.length > 0 && (
-                <span className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${
-                  notifications.some((n) => !n.isRead)
-                    ? 'bg-rose-600 text-white border-rose-600'
-                    : 'bg-[#fdeaea] text-rose-600 border-[#f7d6d6]'
-                }`}>
+                <span className={`px-2 py-0.5 text-xs font-semibold rounded-full border ${notifications.some((n) => !n.isRead)
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-[#fdeaea] text-rose-600 border-[#f7d6d6]'
+                  }`}>
                   {notifications.filter((n) => !n.isRead).length || notifications.length}
                 </span>
               )}
@@ -321,11 +391,22 @@ export default function RecruiterHome() {
         {/* ── Sidebar Bottom: Create Interview Action + User Profile Avatar + Logout ───── */}
         <div className="space-y-3 pt-4 border-t border-[#f7d6d6]">
           {/* Create Interview Button (above profile) */}
-          
+
+          <button
+            onClick={() => {
+              onCreateJob()
+            }}
+            className="px-4 py-2.5 w-53 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto "
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Create Job</span>
+          </button>
 
           {/* Profile Details with Avatar and Name in Sidebar */}
           <div
-            onClick={() => { navigate("/recruiter/profile");  setMobileSidebarOpen(false) }}
+            onClick={() => { navigate("/recruiter/profile"); setMobileSidebarOpen(false) }}
             className={`flex items-center justify-between p-2 rounded-xl transition border cursor-pointer ${activeTab === 'profile'
               ? 'bg-rose-50 border-rose-200'
               : 'hover:bg-slate-100 border-transparent hover:border-slate-200'
@@ -409,7 +490,7 @@ export default function RecruiterHome() {
 
           {activeTab == "jobs" && <button
             onClick={() => {
-            onCreateJob() 
+              onCreateJob()
             }}
             className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs rounded-xl transition shadow-xs flex items-center gap-2 cursor-pointer self-start sm:self-auto"
           >
@@ -541,7 +622,7 @@ export default function RecruiterHome() {
                   Automated technical, system design, and behavioral evaluations
                 </p>
               </div>
-              
+
             </div>
 
             <div className="divide-y divide-slate-100">

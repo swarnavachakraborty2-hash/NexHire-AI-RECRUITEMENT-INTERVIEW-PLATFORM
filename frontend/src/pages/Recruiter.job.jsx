@@ -33,9 +33,27 @@ export default function RecruiterJob() {
   const [errorMsg, setErrorMsg] = useState(null)
   const [activeTab, setActiveTab] = useState('all') // 'all' | 'due' | 'accepted' | 'rejected'
   const [showDropdown, setShowDropdown] = useState(false)
-  const [acceptedCandidates, setAcceptedCandidates] = useState([])
-  const [form, showForm] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [dropdownCandidates, setDropdownCandidates] = useState([])
   const [candidateId, setCandidateId] = useState(null)
+
+  const [showForm, setShowForm] = useState(false)
+  const [company, setCompany] = useState({})
+  const [isCreating, setIsCreating] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [createError, setCreateError] = useState('')
+  const [title, setTitle] = useState('')
+  const [topics, setTopics] = useState('')
+  const [interviewType, setInterviewType] = useState('technical')
+  const [difficulty, setDifficulty] = useState('Mid-Level')
+  const [duration, setDuration] = useState(15)
+  const [answerModes, setAnswerModes] = useState([])
+  const [candidateForInterview, setCandidateForInterview] = useState(null)
+
+
+  //interviewed candidates 
+  const [showinterviewdCandidatesDropDown, setShowinterviewdCandidatesDropDown] = useState(false)
+  const [interviewdCandidates, setInterviewedCandidates] = useState([])
 
   // 1. Fetch Job Details with reload-safe asyncHandler
   useEffect(() => {
@@ -96,6 +114,32 @@ export default function RecruiterJob() {
     return () => { isMounted = false }
   }, [id])
 
+
+  useEffect(() => {
+    let isMounted = true
+    const fetchCompany = async () => {
+      setCandidatesLoading(true)
+      try {
+        await asyncHandler(async () => {
+          const res = await api.get('/company/my-company')
+          if (isMounted) {
+            setCompany(res.data.data.companyId)
+          }
+        })
+      } catch (err) {
+        if (isMounted) {
+          console.error('Failed to load company:', err)
+        }
+      }
+    }
+
+    if (id) {
+      fetchCompany()
+    }
+
+    return () => { isMounted = false }
+  }, [])
+
   const handleViewResume = (resumeUrl) => {
     if (resumeUrl) {
       window.open(resumeUrl, '_blank', 'noopener,noreferrer')
@@ -139,20 +183,82 @@ export default function RecruiterJob() {
     }
   }
 
-  const handleCreateInterview = async () => {
+  const fetchEligibileCandidates = async () => {
+    setShowDropdown(true)
+    setLoading(true)
     try {
+      setShowDropdown(true)
       await asyncHandler(async () => {
         await api.get(`/interview/shortlisted-candidates/${id}`)
           .then((res) => {
             if (res?.data?.data) {
-              setAcceptedCandidates(res.data.data)
+              setDropdownCandidates(res.data.data)
             }
           })
 
       })
     } catch (error) {
-
+      setDropdownCandidates([])
+      console.log("cannot fetch candidates", error)
+    } finally {
+      setLoading(false)
     }
+  }
+
+  //fetch interviewed candidates
+  const onViewInterviews = async () => {
+    try {
+      setShowinterviewdCandidatesDropDown(true)
+      await asyncHandler(async () => {
+        const res = await api.get(`/interview/recruitment/job-interviewed-candidates/${company._id}/${id}`)
+          setInterviewedCandidates(res.data.data)
+      })
+    } catch (err) {
+        setInterviewedCandidates([])
+        console.error('Failed to load candidates:', err)
+    }
+  }
+
+  const onCreateInterview = async (e) => {
+    e.preventDefault()
+    if (!title.trim() || !interviewType || !difficulty || !duration || Number(duration) < 1) {
+      setCreateError('Please fill in all required fields.')
+      return
+    }
+
+    setSubmitting(true)
+    setCreateError('')
+    try {
+      await asyncHandler(async () => {
+        const res = await api.post(`/interview/recruitment/create-interview/${company._id}/${id}/${candidateForInterview}`, {
+          title: title.trim(),
+          interviewType,
+          difficulty,
+          duration: Number(duration),
+          answerModes: answerModes.length ? answerModes : [],
+          topics: topics.trim(),
+        })
+        if (res?.data?.data) {
+          setIsCreating(false)
+          resetCreateForm()
+          setShowForm(false)
+          navigate("/recruiter/interviews")
+        }
+      })
+    } catch (error) {
+      const msg = error?.response?.data?.message || error?.message || 'Could not create interview'
+      setCreateError(msg)
+      console.log('could not create interview:: ', msg)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+
+  const onclickEligibleCandidate = async (candidateId) => {
+    setCandidateForInterview(candidateId)
+    setShowDropdown(false)
+    setShowForm(true)
   }
 
   // Filter into the 3 distinct fields
@@ -266,12 +372,10 @@ export default function RecruiterJob() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
             </svg>
-            <span>View Interviews</span>
+            <span>View Interview Reports</span>
           </button>
           <button
-            onClick={() => {
-              // TODO: open the create-interview flow
-            }}
+            onClick={() => fetchEligibileCandidates()}
             className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-xs"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">

@@ -688,7 +688,14 @@ export default function RecruiterJob() {
                 </div>
               ) : (
                 dropdownCandidates.map((cand) => {
-                  const candId = cand.candidateId || cand._id
+                  const userObj = typeof cand.candidateId === 'object' && cand.candidateId !== null
+                    ? cand.candidateId
+                    : cand.candidate || cand
+                  const candId = userObj?._id || cand.candidateId || cand._id
+                  const candName = userObj?.name || cand.name || 'Candidate'
+                  const candEmail = userObj?.email || cand.email || ''
+                  const candAvatar = userObj?.avatar || cand.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(candName)}`
+
                   return (
                     <button
                       key={cand._id || candId}
@@ -698,13 +705,16 @@ export default function RecruiterJob() {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <img
-                          src={cand.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand.name || 'Candidate')}`}
-                          alt={cand.name}
+                          src={candAvatar}
+                          alt={candName}
+                          onError={(e) => {
+                            e.currentTarget.src = `${DEFAULT_AVATAR}&name=${encodeURIComponent(candName)}`
+                          }}
                           className="w-9 h-9 rounded-xl object-cover border border-rose-200 shrink-0"
                         />
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 truncate">{cand.name || 'Candidate'}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{cand.email || ''}</p>
+                          <p className="text-xs font-bold text-slate-900 truncate">{candName}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{candEmail}</p>
                         </div>
                       </div>
                       <span className="text-xs font-bold text-rose-600 shrink-0">Select &rarr;</span>

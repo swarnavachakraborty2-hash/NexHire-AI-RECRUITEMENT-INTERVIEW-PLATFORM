@@ -100,6 +100,7 @@ export default function RecruiterHome() {
 
   const [interviews, setInterviews] = useState([])
   const [interviewsLoading, setInterviewsLoading] = useState(false)
+  const [companyId, setCompanyId] = useState(null)
 
   // Notifications state
   const [notifications, setNotifications] = useState([])
@@ -164,6 +165,7 @@ export default function RecruiterHome() {
           const companyRes = await api.get("/company/my-company")
           const companyId = companyRes?.data?.data?.companyId?._id
           if (!companyId) return
+          if (isMounted) setCompanyId(companyId)
           const res = await api.get(`/interview/recruitment/company-interviews/${companyId}`)
           if (isMounted && res?.data?.data) {
             setInterviews(res.data.data)
@@ -183,8 +185,8 @@ export default function RecruiterHome() {
   const handleDeleteJob = async (id) => {
     try {
       await asyncHandler(async () => {
-        setMyJobs((prev) => prev.filter((job) => job._id.toString() !== id.toString()))
         await api.delete(`/job/delete-job/${id}`)
+        setMyJobs((prev) => prev.filter((job) => job._id.toString() !== id.toString()))
       })
     } catch (error) {
       console.log("could not delete job", error)
@@ -192,10 +194,15 @@ export default function RecruiterHome() {
   }
 
   const handleDeleteInterview = async (id) => {
+    if (!companyId) {
+      console.error('Could not delete interview: company details are unavailable.')
+      return
+    }
+
     try {
       await asyncHandler(async () => {
+        await api.delete(`/interview/recruiter/delete-interview/${id}/${companyId}`)
         setInterviews((prev) => prev.filter((interview) => interview._id.toString() !== id.toString()))
-        await api.delete(`/interview/recruiter/delete-interview/${id}`)
       })
     } catch (error) {
       console.log("could not delete interview", error)

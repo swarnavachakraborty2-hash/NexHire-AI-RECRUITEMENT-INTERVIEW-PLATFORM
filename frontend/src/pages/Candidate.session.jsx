@@ -49,7 +49,7 @@ function CandidateInterviewSession() {
           const loadedQuestions = Array.isArray(data.questions) ? data.questions : []
           const savedIndex = Number(data.session?.currentQuestionIndex) || 0
           const safeIndex = Math.min(Math.max(savedIndex, 0), Math.max(loadedQuestions.length - 1, 0))
-          setInterview(data.interview || null)
+          setInterview(data.interview)
           setSession(data.session || null)
           setQuestions(loadedQuestions)
           setCurrentIndex(safeIndex)
@@ -83,17 +83,24 @@ function CandidateInterviewSession() {
     setIsRecording(false)
 
     try {
-      // The backend report route takes only interviewId and both generates and
-      // returns { evaluation, questionAndAnswers } from this POST endpoint.
-      await asyncHandler(async () => {
-        await api.post(`/interview/practice/result/${interviewId}`, {})
-      })
-      navigate(`/candidate/practice/result/${interviewId}`)
+      if (interview?.mode === 'practice') {
+        await asyncHandler(async () => {
+          await api.post(`/interview/practice/result/${interviewId}`, {})
+        })
+        navigate(`/candidate/practice/result/${interviewId}`)
+      } else if (interview?.mode === 'recruitment') {
+        await asyncHandler(async () => {
+          await api.post(`/interview/recruitment/${interviewId}/complete`, {})
+        })
+        navigate(-1)
+      } else {
+        throw new Error('Interview mode is unavailable.')
+      }
     } catch (error) {
-      setErrorMsg(error?.response?.data?.message || 'Failed to generate interview report')
+      setErrorMsg(error?.response?.data?.message || 'Failed to finish interview')
       setEvaluating(false)
     }
-  }, [session?._id, evaluating, interviewId, navigate])
+  }, [session?._id, evaluating, interview, interviewId, navigate])
 
   useEffect(() => {
     if (loading || evaluating || timeLeft === null) return
@@ -170,7 +177,7 @@ function CandidateInterviewSession() {
       const answerType = currentQuestion.answerType || (isCodingQuestion ? 'coding' : 'text')
       await asyncHandler(async () => {
         const response = await api.post(
-          `/interview/practice/${session._id}/submit-answer/${currentQuestion._id}`,
+          `/interview/${session._id}/submit-answer/${currentQuestion._id}`,
           {
             answerType,
             writtenText: !isCodingQuestion ? textAnswer : '',
@@ -220,8 +227,12 @@ function CandidateInterviewSession() {
       <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-6">
         <div className="bg-slate-800 rounded-2xl border border-slate-700 p-10 text-center max-w-md w-full shadow-xl">
           <div className="w-12 h-12 rounded-full border-4 border-rose-500/30 border-t-rose-500 animate-spin mx-auto mb-5" />
-          <h2 className="text-lg font-extrabold">Evaluating Your Interview</h2>
-          <p className="text-xs text-slate-400 mt-2 leading-relaxed">NexHire AI is reviewing your responses and generating your scorecard.</p>
+          <h2 className="text-lg font-extrabold">{interview?.mode === 'practice' ? 'Evaluating Your Interview' : 'Finishing Your Interview'}</h2>
+          <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+            {interview?.mode === 'practice'
+              ? 'NexHire AI is reviewing your responses and generating your scorecard.'
+              : 'Saving your completed interview session.'}
+          </p>
         </div>
       </div>
     )
@@ -232,9 +243,9 @@ function CandidateInterviewSession() {
       <header className="bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-8 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/candidate/practice')} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Exit</button>
+            <button onClick={() => navigate(-1)} className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Back</button>
             <div>
-              <h1 className="text-sm font-bold">{interview?.title || 'AI Practice Interview'}</h1>
+              <h1 className="text-sm font-bold">{interview?.title || 'AI Interview'}</h1>
               <p className="text-[11px] text-slate-400">{interview?.interviewType} {interview?.difficulty && `• ${interview.difficulty}`}</p>
             </div>
           </div>
@@ -243,7 +254,7 @@ function CandidateInterviewSession() {
               Question {questions.length ? Math.min(currentIndex + 1, questions.length) : 0} of {questions.length}
             </span>
             <span className="px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold border bg-slate-800 text-emerald-300 border-slate-700">{formatClock(timeLeft)}</span>
-            <button onClick={handleFinishInterview} disabled={!session?._id} className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold">End &amp; Score</button>
+            <button onClick={handleFinishInterview} disabled={!session?._id} className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold">{interview?.mode === 'practice' ? 'End & Score' : 'End Interview'}</button>
           </div>
         </div>
       </header>
@@ -296,7 +307,9 @@ function CandidateInterviewSession() {
           <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
             <span className="text-[11px] text-slate-400 font-medium">Note: Answers cannot be edited once submitted.</span>
             <button type="button" onClick={onSubmitAnswer} disabled={submitting || !currentQuestion} className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold">
-              {submitting ? 'Submitting...' : currentIndex + 1 >= questions.length ? 'Finish & Get Report' : 'Submit Answer & Next →'}
+              {submitting ? 'Submitting...' : currentIndex + 1 >= questions.length
+                ? interview?.mode === 'practice' ? 'Finish & Get Report' : 'Finish Interview'
+                : 'Submit Answer & Next →'}
             </button>
           </div>
         </section>

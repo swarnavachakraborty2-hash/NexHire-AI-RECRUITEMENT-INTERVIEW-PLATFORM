@@ -13,9 +13,8 @@ import CandidatePractice from './pages/Candidate.practice'
 import CandidateJob from './pages/Candidate.job'
 import RecruiterJob from './pages/Recruiter.job'
 import RecruiterProfile from './pages/Recruiter.profile'
-import CandidatePracticeSession from './pages/Candidate.practice.session'
+import CandidateSession from './pages/Candidate.session'
 import CandidatePracticeResult from './pages/Candidate.practice.result'
-import CandidateInterviewSession from './pages/Candidate.interview.session'
 import RecruiterCandidateInterviews from './pages/Recruiter.candidate.interviews'
 import RecruiterCandidateReport from './pages/Recruiter.candidate.report'
 
@@ -43,8 +42,9 @@ function App() {
           <Route path="/candidate/interviews" element={<CandidateInterviews />} />
         </Route>
         <Route path="/candidate/practice" element={<CandidatePractice />} />
-        <Route path="/candidate/practice/session/:interviewId" element={<CandidatePracticeSession />} />
-        <Route path="/candidate/interview/session/:interviewId" element={<CandidateInterviewSession />} />
+        <Route path="/candidate/session/:interviewId" element={<CandidateSession />} />
+        <Route path="/candidate/practice/session/:interviewId" element={<CandidateSession />} />
+        <Route path="/candidate/interview/session/:interviewId" element={<CandidateSession />} />
         <Route path="/candidate/practice/result/:interviewId" element={<CandidatePracticeResult />} />
         <Route path="/candidate/profile" element={<CandidateProfile />} />
         <Route path="/candidate/job/:id" element={<CandidateJob />} />

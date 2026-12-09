@@ -1,48 +1,89 @@
 import { useEffect, useRef, useState } from 'react'
 import { TalkingHead } from '@met4citizen/talkinghead'
+import { HeadTTS } from '@met4citizen/headtts'
+import { userData } from 'three/src/nodes/accessors/UserDataNode.js'
 
 
-function AiInterviewerAvatar({ isSpeaking }) {
+function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
   const containerRef = useRef(null)
   const headRef = useRef(null)
+  const headTtsRef = useRef(null)
   const [loadError, setLoadError] = useState(false)
+  const [avatarReady, setAvatarReady] = useState(false)
 
   useEffect(() => {
     let isMounted = true
 
     async function loadAvatar() {
       try {
+        //avatar model initialisation
+        const container = containerRef.current
+        if (!container) throw new Error('Avatar container is unavailable')
 
-        const head = new TalkingHead(containerRef.current, {
-          lipsyncModules: ["en", "fi"],
-          lipsyncLang: "en",
+        const head = new TalkingHead(container, {
+          lipsyncModules: [],
+          lipsyncLang: 'en',
           modelMovementFactor: 1,
-          cameraView: "upper"
-        });
-
+          cameraView: 'upper',
+        })
         headRef.current = head
 
         await head.showAvatar({
           url: '/avatars/julia.glb',
           body: 'F',
           avatarMood: 'neutral',
-          ttsLang: "en-GB",
-          ttsVoice: "en-GB-Standard-A",
           lipsyncLang: 'en',
           avatarIdleEyeContact: 0.2,
           avatarSpeakingEyeContact: 0.5,
           avatarSpeakingHeadMove: 0.5,
           baseline: {
-            // Adjust Avaturn head angle and eye lids
             headRotateX: -0.05,
             eyeBlinkLeft: 0.15,
-            eyeBlinkRight: 0.15
-          }
-        });
+            eyeBlinkRight: 0.15,
+          },
+        })
 
-        if (!isMounted) head.stop()
+        if (!isMounted) {
+          head.stop()
+          return
+        }
+
+
+        //tts head initialisation
+        const headtts = new HeadTTS({
+          endpoints: ['webgpu', 'wasm'],
+          languages: ['en-us'],
+          voices: ['af_bella'],
+        })
+
+        headtts.onmessage = (message) => {
+          if (!isMounted) return
+
+          if (message.type === 'audio') {
+            head.speakAudio(message.data)
+          } else if (message.type === 'error') {
+            console.error('HeadTTS speech error:', message.data.error)
+          }
+        }
+        headTtsRef.current = headtts
+
+        await headtts.connect()
+        await headtts.setup({
+          voice: 'af_bella',
+          language: 'en-us',
+          speed: 1,
+          audioEncoding: 'wav',
+        })
+
+        if (!isMounted) {
+          headtts.clear()
+          head.stop()
+          return
+        }
+
+        setAvatarReady(true)
       } catch (error) {
-        console.log("failed to load avatar", error);
+        console.error('Failed to initialize avatar or speech:', error)
         if (isMounted) setLoadError(true)
       }
     }
@@ -51,10 +92,21 @@ function AiInterviewerAvatar({ isSpeaking }) {
 
     return () => {
       isMounted = false
-      headRef.current.stop()
-      containerRef.current.replaceChildren()
+      headTtsRef.current?.clear()
+      headRef.current?.stop()
+      containerRef.current?.replaceChildren()
     }
   }, [])
+
+
+  useEffect(() => {
+    if (!avatarReady || !questionText) return
+
+    headTtsRef.current
+      ?.synthesize({ input: questionText })
+      .catch((error) => console.error('Failed to synthesize question:', error))
+  }, [avatarReady, questionId, questionText])
+
 
   return (
     <div

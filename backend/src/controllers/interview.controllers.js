@@ -94,6 +94,9 @@ const startPracticeSession = asyncHandler(async function (req, res) {
     if (!interview) {
         throw new apiError(400, "interview not found")
     }
+    if (!interview.candidateId || interview.candidateId.toString() !== candidateId.toString()) {
+        throw new apiError(403, "you are not assigned to this interview")
+    }
     if (interview.status == 'completed') {
         throw new apiError(400, "interview is already completed")
     }
@@ -182,9 +185,55 @@ const submitAnswer = asyncHandler(async function (req, res) {
 })
 
 
+const completeRecruitmentInterview = asyncHandler(async function (req, res) {
+    const { interviewId } = req.params
+    const candidateId = req.user._id
+    const interview = await interviewModel.findOne({
+        _id: interviewId,
+        candidateId,
+        mode: "recruitment"
+    })
+
+    if (!interview) {
+        throw new apiError(404, "recruitment interview not found")
+    }
+
+    const session = await interviewSessionModel.findOne({
+        interviewId,
+        candidateId,
+        status: "in_progress"
+    })
+    if (!session) {
+        throw new apiError(404, "active interview session not found")
+    }
+
+    interview.status = "completed"
+    await interview.save()
+    session.status = "completed"
+    session.completedAt = new Date()
+    await session.save()
+
+    return res.status(200).json(
+        new apiResponse(200, "recruitment interview completed successfully", {
+            interviewId: interview._id,
+            status: interview.status
+        })
+    )
+})
+
+
 const getInterviewReport = asyncHandler(async function (req, res) {
     const { interviewId } = req.params
     const candidateId = req.user._id
+
+    const interview = await interviewModel.findOne({
+        _id: interviewId,
+        candidateId,
+        mode: "practice"
+    })
+    if (!interview) {
+        throw new apiError(404, "practice interview not found")
+    }
 
     const session = await interviewSessionModel.findOne({ interviewId, candidateId }).sort({ createdAt: -1 }).select("_id")
     if (!session) {
@@ -219,7 +268,6 @@ const getInterviewReport = asyncHandler(async function (req, res) {
         )
     }
 
-    const interview = await interviewModel.findOne({ _id: interviewId })
     interview.status = "completed"
     await interview.save()
 
@@ -416,6 +464,26 @@ const getCompanyInterviews = asyncHandler(async function (req, res) {
 
 const getCandidateInterviewReport = asyncHandler(async function (req, res) {
     const { interviewId, candidateId } = req.params
+    const { jobId } = req.params
+
+    const interview = await interviewModel.findOne({
+        _id: interviewId,
+        jobId,
+        candidateId,
+        mode: "recruitment"
+    })
+    if (!interview) {
+        throw new apiError(404, "recruitment interview not found")
+    }
+
+    const membership = await companyMemberModel.findOne({
+        userId: req.user._id,
+        companyId: interview.companyId,
+        status: "active"
+    })
+    if (!membership) {
+        throw new apiError(403, "you are not authorized to view this interview report")
+    }
 
     const session = await interviewSessionModel.findOne({ interviewId, candidateId }).sort({ createdAt: -1 }).select("_id")
     if (!session) {
@@ -450,7 +518,6 @@ const getCandidateInterviewReport = asyncHandler(async function (req, res) {
         )
     }
 
-    const interview = await interviewModel.findOne({ _id: interviewId })
     interview.status = "completed"
     await interview.save()
 
@@ -632,12 +699,23 @@ const getAllCompletedJobsInterviews = asyncHandler(async function (req, res) {
 
 const deleteRecruiterInterview = asyncHandler(async function (req, res) {
     const { interviewId, companyId } = req.params
+    const membership = await companyMemberModel.findOne({
+        userId: req.user._id,
+        companyId,
+        status: "active"
+    })
+    if (!membership) {
+        throw new apiError(403, "you are not an active member of a company")
+    }
 
-    await interviewModel.findOneAndDelete({
+    const deletedInterview = await interviewModel.findOneAndDelete({
         mode: "recruitment",
         _id: interviewId,
-        companyId,
+        companyId: membership.companyId,
     })
+    if (!deletedInterview) {
+        throw new apiError(404, "recruitment interview not found")
+    }
 
     return res.status(200).json(
         new apiResponse(200, "interview deleted successfully")
@@ -648,11 +726,14 @@ const deleteCandidateInterview = asyncHandler(async function (req, res) {
     const { interviewId } = req.params
     const userId = req.user._id
 
-    await interviewModel.findOneAndDelete({
+    const deletedInterview = await interviewModel.findOneAndDelete({
         mode: "practice",
         candidateId: userId,
         _id: interviewId
     })
+    if (!deletedInterview) {
+        throw new apiError(404, "practice interview not found")
+    }
 
     return res.status(200).json(
         new apiResponse(200, "interview deleted successfully")
@@ -665,6 +746,7 @@ export default {
     startPracticeSession,
     submitAnswer,
     getInterviewReport,
+    completeRecruitmentInterview,
     createJobInterview,
     getInterviewedCandidates,
     getJobCandidateInterviews,

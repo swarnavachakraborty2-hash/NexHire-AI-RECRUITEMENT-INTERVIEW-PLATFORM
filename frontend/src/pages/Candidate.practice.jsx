@@ -98,7 +98,7 @@ function CandidatePractice() {
     if (status === 'completed') {
       navigate(`/candidate/practice/result/${interview._id}`)
     } else {
-      navigate(`/candidate/practice/session/${interview._id}`)
+      navigate(`/candidate/session/${interview._id}`)
     }
   }
 
@@ -111,7 +111,7 @@ function CandidatePractice() {
         }
       })
     } catch (error) {
-      console.log("could not delete interview", err)
+      console.error("could not delete interview", error)
     }
   }
 
@@ -187,13 +187,13 @@ function CandidatePractice() {
           {/* Top Bar */}
           <div className="flex items-center justify-between gap-4 mb-8">
             <button
-              onClick={() => navigate('/candidate/home')}
+              onClick={() => navigate(-1)}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
-              <span>Back to Workspace</span>
+              <span>Back</span>
             </button>
 
             <div className="flex items-center gap-3">

@@ -19,7 +19,7 @@ function getFinalDecision(evaluation) {
 }
 
 function RecruiterCandidateReport() {
-  const { id, companyId, candidateId, interviewId } = useParams()
+  const { id, candidateId, interviewId } = useParams()
   const navigate = useNavigate()
 
   const [evaluation, setEvaluation] = useState(null)
@@ -77,10 +77,10 @@ function RecruiterCandidateReport() {
           <h2 className="text-base font-bold text-slate-900">Report Unavailable</h2>
           <p className="text-xs text-slate-500">{errorMsg || 'No evaluation report found for this interview.'}</p>
           <button
-            onClick={() => navigate(`/recruiter/job/${id}/${companyId}/${candidateId}`)}
+            onClick={() => navigate(-1)}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer"
           >
-            Back to Candidate Interviews
+            Back
           </button>
         </div>
       </div>
@@ -103,13 +103,13 @@ function RecruiterCandidateReport() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="flex items-center justify-between gap-4 mb-6">
             <button
-              onClick={() => navigate(`/recruiter/job/${id}/${companyId}/${candidateId}`)}
+              onClick={() => navigate(-1)}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
-              <span>Back to Candidate Interviews</span>
+              <span>Back</span>
             </button>
 
             <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">

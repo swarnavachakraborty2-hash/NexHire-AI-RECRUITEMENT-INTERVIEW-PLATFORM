@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react'
-import { useLocation, useNavigate, Link } from 'react-router-dom'
+import { useState, useRef, useEffect } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import api from '../api/axios'
 
 export default function VerifyOtp() {
@@ -225,9 +225,9 @@ export default function VerifyOtp() {
             >
               {resending ? 'Sending...' : "Didn't get code? Resend"}
             </button>
-            <Link to="/login" className="text-slate-600 hover:text-slate-800 hover:underline">
-              Back to Login
-            </Link>
+            <button type="button" onClick={() => navigate(-1)} className="text-slate-600 hover:text-slate-800 hover:underline">
+              Back
+            </button>
           </div>
         </div>
       </div>

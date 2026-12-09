@@ -216,13 +216,13 @@ function CandidateProfile() {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => navigate('/candidate/home')}
+              onClick={() => navigate(-1)}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-[#f7d6d6] hover:bg-[#fdeaea] hover:text-rose-600 transition shadow-xs cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
-              <span>Back to Feed</span>
+              <span>Back</span>
             </button>
 
             <button

@@ -84,10 +84,8 @@ function CandidateInterviews() {
 
   const handleActionClick = (interview) => {
     const status = interview.status?.toLowerCase()
-    if (status === 'completed') {
-      navigate(`/candidate/practice/result/${interview._id}`)
-    } else {
-      navigate(`/candidate/practice/session/${interview._id}`)
+    if (status === 'draft' || status === 'active') {
+      navigate(`/candidate/session/${interview._id}`)
     }
   }
 
@@ -339,7 +337,7 @@ function CandidateInterviews() {
                   </div>
                 </div>
 
-                {(!interview.status || interview.status?.toLowerCase() === 'draft') && (
+                {['draft', 'active'].includes((interview.status || 'draft').toLowerCase()) && (
                   <div className="flex items-center gap-3 shrink-0 md:self-center">
                     <button
                       onClick={() => handleActionClick(interview)}

@@ -41,10 +41,10 @@ function NotificationModal({
   }
 
   // Delete single notification
-  const onDeleteNotification = (id, e) => {
+  const onDeleteNotification = async (id, e) => {
     if (e) e.stopPropagation()
     try {
-      asyncHandler(async function () {
+      await asyncHandler(async function () {
         await api.delete(`/notification/delete/${id}`)
         updateNotifications((prev) =>
           prev.filter((n) => n._id?.toString() !== id?.toString())
@@ -99,9 +99,9 @@ function NotificationModal({
   }
 
   // Delete all notifications
-  const onDeleteAllNotifications = () => {
+  const onDeleteAllNotifications = async () => {
     try {
-      asyncHandler(async function () {
+      await asyncHandler(async function () {
         await api.delete('/notification/delete-all')
         updateNotifications([])
       })

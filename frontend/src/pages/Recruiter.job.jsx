@@ -356,13 +356,13 @@ export default function RecruiterJob() {
         {/* Back Navigation */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
-            onClick={() => navigate('/recruiter/home')}
+            onClick={() => navigate(-1)}
             className="px-3.5 py-2 rounded-xl bg-white border border-[#f7d6d6] text-slate-700 hover:bg-rose-50 hover:text-rose-600 transition inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
-            <span>Back to Dashboard</span>
+            <span>Back</span>
           </button>
 
           <button

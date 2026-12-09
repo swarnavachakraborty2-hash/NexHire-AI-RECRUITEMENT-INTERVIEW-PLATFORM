@@ -170,7 +170,7 @@ function CandidatePracticeSession() {
       const answerType = currentQuestion.answerType || (isCodingQuestion ? 'coding' : 'text')
       await asyncHandler(async () => {
         const response = await api.post(
-          `/interview/practice/${session._id}/submit-answer/${currentQuestion._id}`,
+          `/interview/${session._id}/submit-answer/${currentQuestion._id}`,
           {
             answerType,
             writtenText: !isCodingQuestion ? textAnswer : '',

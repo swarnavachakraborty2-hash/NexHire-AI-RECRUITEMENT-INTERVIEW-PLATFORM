@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios'
+import AiInterviewerAvatar from '../components/AiInterviewerAvatar.jsx'
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, Number(totalSeconds) || 0)
@@ -24,7 +25,6 @@ function CandidateInterviewSession() {
   const [timeLeft, setTimeLeft] = useState(null)
   const [textAnswer, setTextAnswer] = useState('')
   const [codeAnswer, setCodeAnswer] = useState('')
-  const [codeLanguage, setCodeLanguage] = useState('javascript')
   const [isRecording, setIsRecording] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
@@ -182,8 +182,7 @@ function CandidateInterviewSession() {
             answerType,
             writtenText: !isCodingQuestion ? textAnswer : '',
             audioTranscript: answerType === 'audio' ? textAnswer : '',
-            submittedCode: isCodingQuestion ? codeAnswer : '',
-            codeLanguage: isCodingQuestion ? codeLanguage : 'javascript',
+            submittedCode: isCodingQuestion ? codeAnswer : ''
           }
         )
         const data = response?.data?.data
@@ -264,16 +263,7 @@ function CandidateInterviewSession() {
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-5 flex flex-col gap-5">
           <div className="bg-slate-900 text-white rounded-2xl border border-slate-800 p-6 flex flex-col items-center justify-center gap-5 shadow-sm">
-            <div className={`relative w-40 h-40 rounded-full bg-slate-800 border-2 flex items-center justify-center ${isSpeaking ? 'border-rose-500' : 'border-slate-700'}`}>
-              <svg viewBox="0 0 200 200" className="w-36 h-36" aria-hidden="true">
-                <circle cx="100" cy="96" r="56" fill="#1e293b" stroke="#475569" strokeWidth="3" />
-                <path d="M 42 96 A 58 58 0 0 1 158 96" fill="none" stroke="#e11d48" strokeWidth="5" strokeLinecap="round" />
-                <rect x="36" y="84" width="12" height="28" rx="6" fill="#e11d48" />
-                <rect x="152" y="84" width="12" height="28" rx="6" fill="#e11d48" />
-                <circle cx="80" cy="86" r="6" fill="#f8fafc" /><circle cx="120" cy="86" r="6" fill="#f8fafc" />
-                <path d={isSpeaking ? 'M 84 118 Q 100 136 116 118 Z' : 'M 82 118 Q 100 125 118 118'} fill={isSpeaking ? '#fb7185' : 'none'} stroke="#f8fafc" strokeWidth="3.5" strokeLinecap="round" />
-              </svg>
-            </div>
+            <AiInterviewerAvatar isSpeaking={isSpeaking} />
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">{isSpeaking ? 'AI Interviewer Speaking...' : 'Listening for your answer'}</span>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => { if (currentQuestion?.questionText && window.speechSynthesis) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(currentQuestion.questionText)) } }} disabled={!currentQuestion} className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 disabled:opacity-50">Replay Question</button>
@@ -294,11 +284,7 @@ function CandidateInterviewSession() {
           <div className="space-y-4 flex-1 flex flex-col">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div><h3 className="text-sm font-extrabold text-slate-900">Your Answer</h3><p className="text-xs text-slate-500">{isCodingQuestion ? 'Write your solution in the code editor below.' : 'Use the microphone or type your response.'}</p></div>
-              {isCodingQuestion ? (
-                <select value={codeLanguage} onChange={(event) => setCodeLanguage(event.target.value)} className="px-3 py-1.5 rounded-xl border border-[#f7d6d6] bg-[#fff9f9] text-xs font-semibold text-slate-700">
-                  <option value="javascript">JavaScript</option><option value="python">Python</option><option value="java">Java</option><option value="cpp">C++</option>
-                </select>
-              ) : (
+              {!isCodingQuestion && (
                 <button type="button" onClick={toggleRecording} disabled={submitting} className={`px-4 py-2 rounded-xl text-xs font-bold ${isRecording ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'} disabled:opacity-50`}>{isRecording ? 'Stop Recording' : 'Start Speaking'}</button>
               )}
             </div>

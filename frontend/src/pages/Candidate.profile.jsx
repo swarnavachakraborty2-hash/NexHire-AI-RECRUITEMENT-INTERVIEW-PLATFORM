@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api, { asyncHandler } from '../api/axios.js';
+import { getAvatarUrl } from '../avatarUrl.js';
 
 function CandidateProfile() {
   const navigate = useNavigate();
@@ -259,7 +260,7 @@ function CandidateProfile() {
                 <div className="flex items-start sm:items-center gap-5">
                   <div className="w-20 h-20 rounded-2xl bg-[#fdeaea] border-2 border-[#f7d6d6] flex items-center justify-center shrink-0 overflow-hidden shadow-xs text-rose-600 font-extrabold text-2xl">
                     {user?.avatar ? (
-                      <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                      <img src={getAvatarUrl(user.avatar)} alt={user.name} className="w-full h-full object-cover" />
                     ) : (
                       <span>{(candidateDetails?.fullName || user?.name || 'C').charAt(0).toUpperCase()}</span>
                     )}

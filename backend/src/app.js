@@ -20,6 +20,7 @@ import jobRoutes from "./routes/job.routes.js";
 import candidateRoutes from "./routes/candidate.routes.js"
 import notificationRoutes from "./routes/notification.routes.js"
 import interviewRoutes from "./routes/interview.routes.js"
+import ttsRoutes from "./routes/tts.routes.js"
 
 app.use("/api/v1/user", userRoutes);
 app.use("/api/v1/company", companyRoutes);
@@ -28,5 +29,7 @@ app.use("/api/v1/jobs", jobRoutes);
 app.use("/api/v1/candidate", candidateRoutes);
 app.use("/api/v1/notification", notificationRoutes);
 app.use("/api/v1/interview", interviewRoutes);
+app.use("/api/v1/tts", ttsRoutes);
+
 
 export default app;

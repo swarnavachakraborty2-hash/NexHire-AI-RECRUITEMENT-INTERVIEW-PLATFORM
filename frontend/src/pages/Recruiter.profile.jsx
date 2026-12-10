@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios.js'
+import { getAvatarUrl } from '../avatarUrl.js'
 
 const DEFAULT_AVATAR = 'https://ui-avatars.com/api/?background=f43f5e&color=fff&bold=true&size=128'
 
@@ -250,7 +251,7 @@ export default function RecruiterProfile() {
                   <div className="w-20 h-20 rounded-2xl bg-[#fdeaea] border-2 border-[#f7d6d6] flex items-center justify-center shrink-0 overflow-hidden shadow-xs text-rose-600 font-extrabold text-2xl">
                     <img
                       src={
-                        currUser?.avatar ||
+                        getAvatarUrl(currUser?.avatar) ||
                         `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`
                       }
                       alt={currUser?.name || 'Recruiter Avatar'}

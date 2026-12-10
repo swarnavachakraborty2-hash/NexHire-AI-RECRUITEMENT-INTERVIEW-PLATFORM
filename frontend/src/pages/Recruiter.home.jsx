@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios.js'
 import { ClearAccessToken } from '../api/memory.tokenStore.js'
 import NotificationModal from '../components/Notification.modal'
+import { getAvatarUrl } from '../avatarUrl.js'
 
 const DEFAULT_AVATAR = 'https://ui-avatars.com/api/?background=f43f5e&color=fff&bold=true&size=128'
 
@@ -461,7 +462,7 @@ export default function RecruiterHome() {
             <div className="flex items-center gap-2.5 min-w-0">
               <img
                 className="w-9 h-9 rounded-full object-cover shadow-xs border border-rose-200 flex-shrink-0"
-                src={currUser?.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`}
+                src={getAvatarUrl(currUser?.avatar) || `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`}
                 alt={currUser?.name || 'Recruiter Avatar'}
                 onError={(e) => {
                   e.currentTarget.src = `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`
@@ -513,7 +514,7 @@ export default function RecruiterHome() {
           <div className="flex items-center gap-2">
             <img
               className="w-8 h-8 rounded-full object-cover border border-rose-200"
-              src={currUser?.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`}
+              src={getAvatarUrl(currUser?.avatar) || `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`}
               alt=""
             />
           </div>
@@ -696,7 +697,7 @@ export default function RecruiterHome() {
                   const candidateName = interview.candidateId?.name || 'Candidate'
                   const candidateEmail = interview.candidateId?.email || ''
                   const candidateAvatar =
-                    interview.candidateId?.avatar ||
+                    getAvatarUrl(interview.candidateId?.avatar) ||
                     `${DEFAULT_AVATAR}&name=${encodeURIComponent(candidateName)}`
                   const candidateIdVal = interview.candidateId?._id || interview.candidateId
                   const createdDate = interview.createdAt
@@ -782,7 +783,7 @@ export default function RecruiterHome() {
             <div className="flex items-center gap-4 pb-6 border-b border-[#f7d6d6]">
               <img
                 className="w-16 h-16 rounded-2xl object-cover border-2 border-rose-200 shadow-xs flex-shrink-0"
-                src={currUser?.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`}
+                src={getAvatarUrl(currUser?.avatar) || `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`}
                 alt={currUser?.name || 'Recruiter'}
                 onError={(e) => {
                   e.currentTarget.src = `${DEFAULT_AVATAR}&name=${encodeURIComponent(currUser?.name || 'Recruiter')}`

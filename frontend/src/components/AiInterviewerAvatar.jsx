@@ -1,90 +1,109 @@
 import { useEffect, useRef, useState } from 'react'
 import { TalkingHead } from '@met4citizen/talkinghead'
-import { HeadTTS } from '@met4citizen/headtts'
-import { userData } from 'three/src/nodes/accessors/UserDataNode.js'
+import { LipsyncEn } from '@met4citizen/talkinghead/modules/lipsync-en.mjs'
+import api from "../api/axios.js"
 
 
 function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
   const containerRef = useRef(null)
   const headRef = useRef(null)
-  const headTtsRef = useRef(null)
-  const [loadError, setLoadError] = useState(false)
-  const [avatarReady, setAvatarReady] = useState(false)
+  const [avatarError, setAvatarError] = useState(false)
+  const [speechError, setSpeechError] = useState(false)
+  const [speechReady, setSpeechReady] = useState(false)
+
+  function getWordTimings(alignment) {
+    const characters = alignment?.characters
+    const starts = alignment?.character_start_times_seconds
+    const ends = alignment?.character_end_times_seconds
+    if (!Array.isArray(characters) || !Array.isArray(starts) || !Array.isArray(ends)) {
+      throw new Error('ElevenLabs did not return usable character timing data')
+    }
+
+    const words = []
+    let word = ''
+    let wordStart = null
+    let wordEnd = 0
+
+    for (let i = 0; i < characters.length; i += 1) {
+      const character = characters[i]
+      const start = starts[i] * 1000
+      const end = ends[i] * 1000
+
+      if (/\s/.test(character)) {
+        if (word) {
+          words.push({ word, start: wordStart, duration: Math.max(0, wordEnd - wordStart) })
+          word = ''
+          wordStart = null
+        }
+        continue
+      }
+
+      if (!word) wordStart = start
+      word += character
+      wordEnd = end
+    }
+
+    if (word) words.push({ word, start: wordStart, duration: Math.max(0, wordEnd - wordStart) })
+
+    return {
+      words: words.map((item) => item.word),
+      wtimes: words.map((item) => item.start),
+      wdurations: words.map((item) => item.duration),
+    }
+  }
 
   useEffect(() => {
     let isMounted = true
+    const container = containerRef.current
 
     async function loadAvatar() {
       try {
         //avatar model initialisation
-        const container = containerRef.current
         if (!container) throw new Error('Avatar container is unavailable')
 
         const head = new TalkingHead(container, {
+          // TalkingHead's runtime import is rewritten into a missing Vite cache URL.
+          // Load the English processor through a normal static import instead.
           lipsyncModules: [],
           lipsyncLang: 'en',
-          modelMovementFactor: 1,
-          cameraView: 'upper',
+          modelMovementFactor: 0.4,
+          cameraView: 'head',
+          cameraDistance: -0.25,
+          cameraX: -0.1,
+          // Keep the generated speech at a neutral gain to avoid clipping.
+          mixerGainSpeech: 1,
         })
+        head.lipsync.en = new LipsyncEn()
         headRef.current = head
 
-        await head.showAvatar({
-          url: '/avatars/julia.glb',
-          body: 'F',
-          avatarMood: 'neutral',
-          lipsyncLang: 'en',
-          avatarIdleEyeContact: 0.2,
-          avatarSpeakingEyeContact: 0.5,
-          avatarSpeakingHeadMove: 0.5,
-          baseline: {
-            headRotateX: -0.05,
-            eyeBlinkLeft: 0.15,
-            eyeBlinkRight: 0.15,
-          },
-        })
+        try {
+          await head.showAvatar({
+            url: '/avatars/julia.glb',
+            body: 'F',
+            avatarMood: 'neutral',
+            lipsyncLang: 'en',
+            avatarIdleEyeContact: 0.5,
+            avatarSpeakingEyeContact: 0.5,
+            avatarSpeakingHeadMove: 0.3,
+            baseline: {
+              eyeBlinkLeft: 0.15,
+              eyeBlinkRight: 0.15,
+            },
+          })
+        } catch (error) {
+          console.error('Failed to load Julia avatar:', error)
+          if (isMounted) setAvatarError(true)
+          return
+        }
 
         if (!isMounted) {
           head.stop()
           return
         }
-
-
-        //tts head initialisation
-        const headtts = new HeadTTS({
-          endpoints: ['webgpu', 'wasm'],
-          languages: ['en-us'],
-          voices: ['af_bella'],
-        })
-
-        headtts.onmessage = (message) => {
-          if (!isMounted) return
-
-          if (message.type === 'audio') {
-            head.speakAudio(message.data)
-          } else if (message.type === 'error') {
-            console.error('HeadTTS speech error:', message.data.error)
-          }
-        }
-        headTtsRef.current = headtts
-
-        await headtts.connect()
-        await headtts.setup({
-          voice: 'af_bella',
-          language: 'en-us',
-          speed: 1,
-          audioEncoding: 'wav',
-        })
-
-        if (!isMounted) {
-          headtts.clear()
-          head.stop()
-          return
-        }
-
-        setAvatarReady(true)
+        setSpeechReady(true)
       } catch (error) {
-        console.error('Failed to initialize avatar or speech:', error)
-        if (isMounted) setLoadError(true)
+        console.error('Failed to initialize interviewer speech:', error)
+        if (isMounted) setSpeechError(true)
       }
     }
 
@@ -92,36 +111,73 @@ function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
 
     return () => {
       isMounted = false
-      headTtsRef.current?.clear()
       headRef.current?.stop()
-      containerRef.current?.replaceChildren()
+      container?.replaceChildren()
     }
   }, [])
 
 
   useEffect(() => {
-    if (!avatarReady || !questionText) return
+    const head = headRef.current
+    if (!speechReady || !questionText || !head) return
 
-    headTtsRef.current
-      ?.synthesize({ input: questionText })
-      .catch((error) => console.error('Failed to synthesize question:', error))
-  }, [avatarReady, questionId, questionText])
+    const controller = new AbortController()
+    head.stopSpeaking()
+    setSpeechError(false)
+
+    async function speakQuestion() {
+      try {
+        const response = await api.post(
+          '/tts/synthesize',
+          { text: questionText },
+          { signal: controller.signal }
+        )
+
+        const { audioBase64, alignment } = response.data.data
+        const binary = window.atob(audioBase64)
+        const audioBytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+        const audio = await head.audioCtx.decodeAudioData(audioBytes.buffer)
+
+        //avatar
+        head.speakAudio({
+          audio,
+          ...getWordTimings(alignment),//for lipSync
+        })
+      } catch (error) {
+        if (error.code === 'ERR_CANCELED') return
+        console.error('Failed to synthesize interviewer question:', error)
+        setSpeechError(true)
+      }
+    }
+
+    speakQuestion()
+
+    return () => {
+      controller.abort()
+      head.stopSpeaking()
+    }
+  }, [speechReady, questionId, questionText])
 
 
   return (
     <div
-      className={`relative h-40 w-40 shrink-0 overflow-hidden rounded-full border-2 bg-slate-800 ${isSpeaking ? 'border-rose-500' : 'border-slate-700'
+      className={`relative z-10 h-40 w-40 shrink-0 scale-[1.4] origin-center overflow-hidden rounded-full border-2 bg-slate-800 ${isSpeaking ? 'border-rose-500' : 'border-slate-700'
         }`}
       role="img"
       aria-label="Julia, AI interviewer"
     >
       <div ref={containerRef} className="h-full w-full" aria-hidden="true" />
-      {loadError && (
+      {avatarError && (
         <div
           role="alert"
           className="absolute inset-0 flex items-center justify-center bg-slate-900 p-3 text-center text-xs text-rose-200"
         >
           Could not load Julia’s avatar.
+        </div>
+      )}
+      {speechError && !avatarError && (
+        <div className="sr-only" role="status">
+          Julia’s speech engine is unavailable.
         </div>
       )}
     </div>

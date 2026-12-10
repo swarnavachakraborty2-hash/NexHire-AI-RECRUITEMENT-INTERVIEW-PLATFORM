@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios.js'
+import { getAvatarUrl } from '../avatarUrl.js'
 
 const DEFAULT_AVATAR = 'https://ui-avatars.com/api/?background=f43f5e&color=fff&bold=true&size=128'
 
@@ -284,7 +285,7 @@ export default function RecruiterJob() {
       <div className="flex items-center gap-4">
         <img
           className="w-11 h-11 rounded-xl object-cover border border-rose-200 flex-shrink-0"
-          src={cand.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand.name || 'Candidate')}`}
+          src={getAvatarUrl(cand.avatar) || `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand.name || 'Candidate')}`}
           alt={cand.name || 'Candidate Avatar'}
           onError={(e) => {
             e.currentTarget.src = `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand.name || 'Candidate')}`
@@ -694,7 +695,7 @@ export default function RecruiterJob() {
                   const candId = userObj?._id || cand.candidateId || cand._id
                   const candName = userObj?.name || cand.name || 'Candidate'
                   const candEmail = userObj?.email || cand.email || ''
-                  const candAvatar = userObj?.avatar || cand.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(candName)}`
+                  const candAvatar = getAvatarUrl(userObj?.avatar || cand.avatar) || `${DEFAULT_AVATAR}&name=${encodeURIComponent(candName)}`
 
                   return (
                     <button
@@ -774,7 +775,7 @@ export default function RecruiterJob() {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <img
-                          src={cand?.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand?.name || 'Candidate')}`}
+                          src={getAvatarUrl(cand?.avatar) || `${DEFAULT_AVATAR}&name=${encodeURIComponent(cand?.name || 'Candidate')}`}
                           alt={cand?.name || 'Candidate'}
                           className="w-9 h-9 rounded-xl object-cover border border-rose-200 shrink-0"
                         />

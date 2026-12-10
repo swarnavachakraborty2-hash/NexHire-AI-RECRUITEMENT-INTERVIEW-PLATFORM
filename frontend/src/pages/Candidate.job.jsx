@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import api from '../api/axios.js'
 import { asyncHandler } from '../api/axios.js'
+import { getAvatarUrl } from '../avatarUrl.js'
 
 function CandidateJob() {
     const { id } = useParams()
@@ -167,7 +168,7 @@ function CandidateJob() {
                                         <div className="w-14 h-14 rounded-2xl bg-[#fdeaea] border border-[#f7d6d6] flex items-center justify-center shrink-0 overflow-hidden">
                                             {companyLogo ? (
                                                 <img
-                                                    src={companyLogo}
+                                                    src={getAvatarUrl(companyLogo)}
                                                     alt={companyName}
                                                     className="w-full h-full object-cover"
                                                 />
@@ -410,7 +411,7 @@ function CandidateJob() {
                                     <div className="w-12 h-12 rounded-xl bg-[#fdeaea] border border-[#f7d6d6] flex items-center justify-center shrink-0 overflow-hidden">
                                         {companyLogo ? (
                                             <img
-                                                src={companyLogo}
+                                                src={getAvatarUrl(companyLogo)}
                                                 alt={companyName}
                                                 className="w-full h-full object-cover"
                                             />
@@ -454,7 +455,7 @@ function CandidateJob() {
                                     <div className="w-12 h-12 rounded-full bg-[#fdeaea] border border-[#f7d6d6] flex items-center justify-center shrink-0 overflow-hidden text-rose-600 font-bold text-base">
                                         {recruiter.avatar ? (
                                             <img
-                                                src={recruiter.avatar}
+                                                src={getAvatarUrl(recruiter.avatar)}
                                                 alt={recruiter.name}
                                                 className="w-full h-full object-cover"
                                             />

@@ -717,6 +717,15 @@ const deleteRecruiterInterview = asyncHandler(async function (req, res) {
         throw new apiError(404, "recruitment interview not found")
     }
 
+    await interviewQuestionModel.deleteMany({ interviewId })
+    const session = await interviewSessionModel.findOneAndDelete({ interviewId })
+    if (session) {
+        await answerModel.deleteMany({ sessionId: session._id })
+        await evaluationModel.findOneAndDelete({ interviewId, sessionId: session._id })
+    }else{
+        console.log("could not delete session")
+    }
+
     return res.status(200).json(
         new apiResponse(200, "interview deleted successfully")
     )
@@ -734,6 +743,14 @@ const deleteCandidateInterview = asyncHandler(async function (req, res) {
     if (!deletedInterview) {
         throw new apiError(404, "practice interview not found")
     }
+
+    await interviewQuestionModel.deleteMany({ interviewId })
+    const session = await interviewSessionModel.findOneAndDelete({ interviewId })
+    if (session) {
+        await answerModel.deleteMany({ sessionId: session._id })
+        await evaluationModel.findOneAndDelete({ interviewId, sessionId: session._id })
+    }
+
 
     return res.status(200).json(
         new apiResponse(200, "interview deleted successfully")

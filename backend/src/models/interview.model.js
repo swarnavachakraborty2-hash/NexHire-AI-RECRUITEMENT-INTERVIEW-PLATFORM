@@ -46,7 +46,7 @@ const interviewSchema = new mongoose.Schema({
     status: {
         type: String,
         default: "draft",
-        enum: ["draft", "active", "completed"],
+        enum: ["draft", "active", "completed", "abandoned"],
         trim: true
     }
 }, {

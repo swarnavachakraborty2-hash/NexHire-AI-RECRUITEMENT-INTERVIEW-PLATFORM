@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from "../api/axios.js";
 import { asyncHandler } from "../api/axios.js";
-import { getAvatarUrl } from '../avatarUrl.js';
 
 export default function CandidateHome() {
   const [activeTab, setActiveTab] = useState("All");
@@ -236,7 +235,7 @@ export default function CandidateHome() {
                     <div className="w-12 h-12 rounded-xl bg-[#fdeaea] border border-[#f7d6d6] flex items-center justify-center shrink-0 overflow-hidden">
                       {companyLogo ? (
                         <img
-                          src={getAvatarUrl(companyLogo)}
+                          src={companyLogo}
                           alt={companyName}
                           className="w-full h-full object-cover"
                           onError={(e) => {

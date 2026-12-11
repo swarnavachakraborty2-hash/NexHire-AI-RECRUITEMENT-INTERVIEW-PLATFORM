@@ -64,7 +64,11 @@ function CandidateInterviews() {
         await asyncHandler(async () => {
           const res = await api.get('/interview/get-all-jobs-interviews')
           if (isMounted && res?.data?.data) {
-            setInterviews(res.data.data)
+            setInterviews(
+              res.data.data.filter((interview) =>
+                ['draft', 'completed'].includes(interview.status?.toLowerCase())
+              )
+            )
           }
         })
       } catch (error) {
@@ -84,15 +88,19 @@ function CandidateInterviews() {
 
   const handleActionClick = (interview) => {
     const status = interview.status?.toLowerCase()
-    if (status === 'draft' || status === 'active') {
-      navigate(`/candidate/session/${interview._id}`)
+    if (status === 'draft') {
+      try{
+      document.documentElement.requestFullscreen()
+      navigate(`/candidate/interview/session/${interview._id}`)
+      }catch{
+        console.log("click start interview again to enter fullscreen")
+      }
     }
   }
 
   const counts = {
     all: interviews.length,
-    draft: interviews.filter((i) => !i.status || i.status?.toLowerCase() === 'draft').length,
-    active: interviews.filter((i) => i.status?.toLowerCase() === 'active').length,
+    draft: interviews.filter((i) => i.status?.toLowerCase() === 'draft').length,
     completed: interviews.filter((i) => i.status?.toLowerCase() === 'completed').length,
   }
 
@@ -152,7 +160,6 @@ function CandidateInterviews() {
           {[
             { id: 'all', label: 'All', count: counts.all },
             { id: 'draft', label: 'Scheduled', count: counts.draft },
-            { id: 'active', label: 'In Progress', count: counts.active },
             { id: 'completed', label: 'Completed', count: counts.completed },
           ].map((tab) => (
             <button

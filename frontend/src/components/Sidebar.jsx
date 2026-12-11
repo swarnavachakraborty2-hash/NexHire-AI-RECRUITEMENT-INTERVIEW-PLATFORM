@@ -4,7 +4,6 @@ import api from "../api/axios.js"
 import { asyncHandler } from "../api/axios.js"
 import { ClearAccessToken } from "../api/memory.tokenStore.js"
 import NotificationModal from "./Notification.modal"
-import { getAvatarUrl } from '../avatarUrl.js'
 
 const DEFAULT_AVATAR = 'https://ui-avatars.com/api/?background=f43f5e&color=fff&bold=true&size=128';
 
@@ -219,7 +218,7 @@ export default function Sidebar() {
             <div className="flex items-center gap-2.5">
               <img
                 className="w-9 h-9 rounded-full object-cover shadow-sm"
-                src={getAvatarUrl(user?.avatar) || `${DEFAULT_AVATAR}&name=${encodeURIComponent(user?.name || 'User')}`}
+                src={user?.avatar || `${DEFAULT_AVATAR}&name=${encodeURIComponent(user?.name || 'User')}`}
                 alt={user?.name || 'User Avatar'}
                 onError={(e) => {
                   e.currentTarget.src = `${DEFAULT_AVATAR}&name=${encodeURIComponent(user?.name || 'User')}`

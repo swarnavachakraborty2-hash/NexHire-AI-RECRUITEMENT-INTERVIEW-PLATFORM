@@ -8,6 +8,8 @@ function getStatusBadge(status) {
       return 'bg-emerald-50 text-emerald-700 border-emerald-200'
     case 'active':
       return 'bg-amber-50 text-amber-700 border-amber-200'
+    case 'abandoned':
+      return 'bg-rose-50 text-rose-700 border-rose-200'
     default:
       return 'bg-rose-50 text-rose-700 border-rose-200'
   }
@@ -131,14 +133,20 @@ function RecruiterCandidateInterviews() {
                     )}
                   </div>
 
-                  <button
-                    onClick={() =>
-                      navigate(`/recruiter/job/${id}/${companyId}/${candidateId}/${interview._id}/report`)
-                    }
-                    className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shrink-0 shadow-xs"
-                  >
-                    View Report
-                  </button>
+                  {interview.status?.toLowerCase() === 'completed' ? (
+                    <button
+                      onClick={() =>
+                        navigate(`/recruiter/job/${id}/${companyId}/${candidateId}/${interview._id}/report`)
+                      }
+                      className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shrink-0 shadow-xs"
+                    >
+                      View Report
+                    </button>
+                  ) : interview.status?.toLowerCase() === 'abandoned' ? (
+                    <span className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold shrink-0">
+                      Abandoned · no report
+                    </span>
+                  ) : null}
                 </div>
               )
             })}

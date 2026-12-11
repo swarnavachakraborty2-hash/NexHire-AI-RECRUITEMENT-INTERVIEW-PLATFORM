@@ -722,7 +722,7 @@ const deleteRecruiterInterview = asyncHandler(async function (req, res) {
     if (session) {
         await answerModel.deleteMany({ sessionId: session._id })
         await evaluationModel.findOneAndDelete({ interviewId, sessionId: session._id })
-    }else{
+    } else {
         console.log("could not delete session")
     }
 
@@ -757,6 +757,28 @@ const deleteCandidateInterview = asyncHandler(async function (req, res) {
     )
 })
 
+const abandonInterview = asyncHandler(async function (req, res) {
+    const { interviewId } = req.params
+
+    const interview = await interviewModel.findByIdAndUpdate(interviewId, {
+        status: "abandoned"
+    })
+    const session = await interviewSessionModel.findOneAndDelete({ interviewId })
+    if (session) {
+        await interviewQuestionModel.deleteMany({ interviewId })
+        await answerModel.deleteMany({ sessionId: session._id })
+        await evaluationModel.findOneAndDelete({ interviewId, sessionId: session._id })
+    }
+
+    if (!interview) {
+        throw new apiError(400, "could'nt abandon interview")
+    }
+
+    return res.status(200).json(
+        new apiResponse(200, "interview abandoned successfully", interview)
+    )
+})
+
 export default {
     createPracticeInterview,
     getAllPracticeInterviews,
@@ -772,5 +794,6 @@ export default {
     getAllJobsInterviews,
     deleteRecruiterInterview,
     deleteCandidateInterview,
-    getAllCompletedJobsInterviews
+    getAllCompletedJobsInterviews,
+    abandonInterview
 }

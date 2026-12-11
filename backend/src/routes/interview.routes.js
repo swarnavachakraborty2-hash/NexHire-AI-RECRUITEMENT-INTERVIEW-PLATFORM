@@ -16,6 +16,7 @@ route.post("/recruitment/:interviewId/complete", authMiddleware, interviewContro
 route.get("/get-all-jobs-interviews", authMiddleware, interviewControllers.getAllJobsInterviews)
 route.get("/get-all-completed-jobs-interviews", authMiddleware, interviewControllers.getAllCompletedJobsInterviews)
 route.delete("/candidate/delete-interview/:interviewId", authMiddleware, interviewControllers.deleteCandidateInterview)
+route.get("/abandon-interview/:interviewId", authMiddleware, interviewControllers.abandonInterview )
 
 //recruiter
 route.post("/recruitment/create-interview/:companyId/:jobId/:candidateId", authMiddleware, interviewControllers.createJobInterview)

@@ -384,7 +384,7 @@ function JobInterviewSession() {
                         </p>
                         {!isAbandoning && !abandonFailed && (
                             <p className="mt-2 text-xs font-semibold text-rose-700">
-                                Return to fullscreen within {Math.max(0, 60 - fullscreenCountdownSeconds)} seconds.
+                                enter fullscreen within {Math.max(0, 60 - fullscreenCountdownSeconds)} seconds.
                             </p>
                         )}
 

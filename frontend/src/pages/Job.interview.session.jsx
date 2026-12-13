@@ -15,6 +15,7 @@ function JobInterviewSession() {
     const { interviewId } = useParams()
     const navigate = useNavigate()
     const [interview, setInterview] = useState(null)
+    const [loadingSuccess, setLoadingSuccess] = useState(false)
     const [session, setSession] = useState(null)
     const [questions, setQuestions] = useState([])
     const [currentIndex, setCurrentIndex] = useState(0)
@@ -31,6 +32,7 @@ function JobInterviewSession() {
     const [fullscreenCountdownSeconds, setFullscreenCountdownSeconds] = useState(0)
     const [isAbandoning, setIsAbandoning] = useState(false)
     const [abandonFailed, setAbandonFailed] = useState(false)
+    const [fullscreenTrackingReady, setFullscreenTrackingReady] = useState(false)
 
     const recognitionRef = useRef(null)
     const autoFinishRef = useRef(false)
@@ -40,13 +42,13 @@ function JobInterviewSession() {
     const isCodingQuestion = currentQuestion?.answerType === 'coding' ||
         currentQuestion?.type === 'coding' || Boolean(currentQuestion?.starterCode?.trim())
 
+    //loads session and interview details
     useEffect(() => {
         let mounted = true
-
+        let timer = null
         const loadSession = async () => {
             setLoading(true)
             setErrorMsg('')
-
             try {
                 await asyncHandler(async () => {
                     const response = await api.post(`/interview/practice/${interviewId}/start`, {})
@@ -67,9 +69,24 @@ function JobInterviewSession() {
                     setCurrentIndex(safeIndex)
                     setTimeLeft(Math.max(0, Number(data.interview?.duration) || 20) * 60)
                     setCodeAnswer(loadedQuestions[safeIndex]?.starterCode || '')
-
                     if (loadedQuestions.length === 0) {
                         setErrorMsg('No questions were found for this interview.')
+                    }
+                    setLoadingSuccess(true)
+                    if (data.session) {
+                        timer = setTimeout(() => {
+                            if (!mounted) return
+                            setFullscreenTrackingReady(true)
+                            if (document.fullscreenElement) {
+                                setShowFullscreenWarning(false)
+                                setFullscreenCountdownSeconds(0)
+                                setAbandonFailed(false)
+                                return
+                            }
+                            setShowFullscreenWarning(true)
+                            setFullscreenExitCount((prev) => prev + 1)
+                            setFullscreenCountdownSeconds(0)
+                        }, 2000)
                     }
                 })
             } catch (error) {
@@ -85,6 +102,9 @@ function JobInterviewSession() {
 
         return () => {
             mounted = false
+            if (timer !== null) {
+                clearTimeout(timer)
+            }
             recognitionRef.current?.stop()
         }
     }, [interviewId])
@@ -104,13 +124,14 @@ function JobInterviewSession() {
 
     const abandonSession = useCallback(async () => {
         if (abandoningRef.current) return
-        abandoningRef.current = true
+        abandoningRef.current = true //no duplicate requests
+
         setIsAbandoning(true)
         setAbandonFailed(false)
 
         try {
             await asyncHandler(async () => {
-                await api.get(`/interview/abandon-interview/${interviewId}`)
+                await api.patch(`/interview/abandon-interview/${interviewId}`, {})
             })
             navigate('/candidate/interviews', { replace: true })
         } catch (error) {
@@ -121,8 +142,10 @@ function JobInterviewSession() {
         }
     }, [interviewId, navigate])
 
+
+    //runs initialy aftern session loads 
     useEffect(() => {
-        if (loading || evaluating || !session?._id) return
+        if (loading || !fullscreenTrackingReady || evaluating || !session?._id) return
 
         const handleFullScreenChange = () => {
             if (document.fullscreenElement) {
@@ -137,18 +160,21 @@ function JobInterviewSession() {
             setFullscreenCountdownSeconds(0)
         }
 
+
         document.addEventListener('fullscreenchange', handleFullScreenChange)
 
         return () => {
             document.removeEventListener('fullscreenchange', handleFullScreenChange)
         }
-    }, [loading, evaluating, session?._id])
+    }, [fullscreenTrackingReady, loading, evaluating, session?._id])
 
 
+    //runs after previous useffect if user is not on fullscreen mode
     useEffect(() => {
         if (
+            fullscreenExitCount >= 2 || !fullscreenTrackingReady ||
             loading || evaluating || !session?._id || !showFullscreenWarning ||
-            document.fullscreenElement || fullscreenCountdownSeconds >= 60
+            document.fullscreenElement || fullscreenCountdownSeconds >= 60//add count of exit max = 2
         ) return
 
         const timer = window.setInterval(() => {
@@ -156,16 +182,16 @@ function JobInterviewSession() {
         }, 1000)
 
         return () => window.clearInterval(timer)
-    }, [loading, evaluating, session?._id, showFullscreenWarning, fullscreenCountdownSeconds])
+    }, [fullscreenTrackingReady, loading, evaluating, session?._id, showFullscreenWarning, fullscreenCountdownSeconds, fullscreenExitCount])
 
 
     useEffect(() => {
-        if (fullscreenCountdownSeconds >= 60 && showFullscreenWarning && !document.fullscreenElement) {
+        if ((fullscreenCountdownSeconds >= 60 && showFullscreenWarning && !document.fullscreenElement) || (fullscreenExitCount >= 2)) {
             const timeout = window.setTimeout(() => abandonSession(), 0)
             return () => window.clearTimeout(timeout)
         }
-    }, [fullscreenCountdownSeconds, showFullscreenWarning, abandonSession])
-    
+    }, [fullscreenCountdownSeconds, showFullscreenWarning, abandonSession, fullscreenExitCount])
+
 
     const handleFinishInterview = useCallback(async () => {
         if (!session?._id || evaluating) return

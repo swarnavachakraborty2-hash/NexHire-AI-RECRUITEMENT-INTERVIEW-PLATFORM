@@ -15,7 +15,6 @@ function JobInterviewSession() {
     const { interviewId } = useParams()
     const navigate = useNavigate()
     const [interview, setInterview] = useState(null)
-    const [loadingSuccess, setLoadingSuccess] = useState(false)
     const [session, setSession] = useState(null)
     const [questions, setQuestions] = useState([])
     const [currentIndex, setCurrentIndex] = useState(0)
@@ -28,7 +27,7 @@ function JobInterviewSession() {
     const [codeAnswer, setCodeAnswer] = useState('')
     const [isRecording, setIsRecording] = useState(false)
     const [fullscreenExitCount, setFullscreenExitCount] = useState(0)
-    const [showFullscreenWarning, setShowFullscreenWarning] = useState(() => !document.fullscreenElement)
+    const [showFullscreenWarning, setShowFullscreenWarning] = useState(false)
     const [fullscreenCountdownSeconds, setFullscreenCountdownSeconds] = useState(0)
     const [isAbandoning, setIsAbandoning] = useState(false)
     const [abandonFailed, setAbandonFailed] = useState(false)
@@ -37,6 +36,7 @@ function JobInterviewSession() {
     const recognitionRef = useRef(null)
     const autoFinishRef = useRef(false)
     const abandoningRef = useRef(false)
+    const wasFullscreenRef = useRef(false)
 
     const currentQuestion = questions[currentIndex] || null
     const isCodingQuestion = currentQuestion?.answerType === 'coding' ||
@@ -72,20 +72,16 @@ function JobInterviewSession() {
                     if (loadedQuestions.length === 0) {
                         setErrorMsg('No questions were found for this interview.')
                     }
-                    setLoadingSuccess(true)
+
                     if (data.session) {
                         timer = setTimeout(() => {
                             if (!mounted) return
+
+                            wasFullscreenRef.current = Boolean(document.fullscreenElement)
                             setFullscreenTrackingReady(true)
-                            if (document.fullscreenElement) {
-                                setShowFullscreenWarning(false)
-                                setFullscreenCountdownSeconds(0)
-                                setAbandonFailed(false)
-                                return
-                            }
-                            setShowFullscreenWarning(true)
-                            setFullscreenExitCount((prev) => prev + 1)
+                            setShowFullscreenWarning(false)
                             setFullscreenCountdownSeconds(0)
+                            setAbandonFailed(false)
                         }, 2000)
                     }
                 })
@@ -152,8 +148,14 @@ function JobInterviewSession() {
                 setShowFullscreenWarning(false)
                 setFullscreenCountdownSeconds(0)
                 setAbandonFailed(false)
+                wasFullscreenRef.current = true
                 return
             }
+
+            const exitedFullScreen = wasFullscreenRef.current
+            wasFullscreenRef.current = false
+
+            if (!exitedFullScreen) return
 
             setShowFullscreenWarning(true)
             setFullscreenExitCount((prev) => prev + 1)

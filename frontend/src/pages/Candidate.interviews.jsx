@@ -6,21 +6,11 @@ const DEFAULT_LOGO = 'https://ui-avatars.com/api/?background=0f172a&color=fff&bo
 
 function getStatusConfig(status) {
   switch (status?.toLowerCase()) {
-    case 'active':
-      return {
-        label: 'In Progress',
-        badge: 'bg-amber-50 text-amber-700 border-amber-200',
-        dot: 'bg-amber-500 animate-pulse',
-        buttonLabel: 'Continue',
-        buttonClass: 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs',
-      }
     case 'completed':
       return {
         label: 'Completed',
         badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        dot: 'bg-emerald-500',
-        buttonLabel: 'View Report',
-        buttonClass: 'bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-2xs',
+        dot: 'bg-emerald-500'
       }
     case 'draft':
     default:
@@ -64,11 +54,7 @@ function CandidateInterviews() {
         await asyncHandler(async () => {
           const res = await api.get('/interview/get-all-jobs-interviews')
           if (isMounted && res?.data?.data) {
-            setInterviews(
-              res.data.data.filter((interview) =>
-                ['draft', 'completed'].includes(interview.status?.toLowerCase())
-              )
-            )
+            setInterviews(res.data.data)
           }
         })
       } catch (error) {
@@ -89,10 +75,10 @@ function CandidateInterviews() {
   const handleActionClick = (interview) => {
     const status = interview.status?.toLowerCase()
     if (status === 'draft') {
-      try{
-      document.documentElement.requestFullscreen()
-      navigate(`/candidate/interview/session/${interview._id}`)
-      }catch{
+      try {
+        document.documentElement.requestFullscreen()
+        navigate(`/candidate/interview/session/${interview._id}`)
+      } catch {
         console.log("click start interview again to enter fullscreen")
       }
     }
@@ -165,19 +151,17 @@ function CandidateInterviews() {
             <button
               key={tab.id}
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${
-                statusFilter === tab.id
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-[#fdeaea]/70 hover:text-slate-900'
-              }`}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 whitespace-nowrap ${statusFilter === tab.id
+                ? 'bg-rose-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-[#fdeaea]/70 hover:text-slate-900'
+                }`}
             >
               <span>{tab.label}</span>
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                  statusFilter === tab.id
-                    ? 'bg-white/20 text-white'
-                    : 'bg-[#fdeaea] text-rose-600'
-                }`}
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${statusFilter === tab.id
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#fdeaea] text-rose-600'
+                  }`}
               >
                 {tab.count}
               </span>
@@ -264,10 +248,10 @@ function CandidateInterviews() {
             const jobTitle = interview.jobId?.title || 'Role Assessment'
             const formattedDate = interview.createdAt
               ? new Date(interview.createdAt).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })
               : ''
 
             return (

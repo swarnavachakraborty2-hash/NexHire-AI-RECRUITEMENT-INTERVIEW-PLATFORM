@@ -14,11 +14,16 @@ function formatClock(totalSeconds) {
 function JobInterviewSession() {
     const { interviewId } = useParams()
     const navigate = useNavigate()
+
+    //initial intervew loading states
     const [interview, setInterview] = useState(null)
     const [session, setSession] = useState(null)
     const [questions, setQuestions] = useState([])
     const [currentIndex, setCurrentIndex] = useState(0)
     const [loading, setLoading] = useState(true)
+    const [videoRecording, setVideoRecording] = useState(false)
+
+    //answer states
     const [submitting, setSubmitting] = useState(false)
     const [evaluating, setEvaluating] = useState(false)
     const [errorMsg, setErrorMsg] = useState('')
@@ -26,6 +31,8 @@ function JobInterviewSession() {
     const [textAnswer, setTextAnswer] = useState('')
     const [codeAnswer, setCodeAnswer] = useState('')
     const [isRecording, setIsRecording] = useState(false)
+
+    //fullcreen tracking states
     const [fullscreenExitCount, setFullscreenExitCount] = useState(0)
     const [showFullscreenWarning, setShowFullscreenWarning] = useState(false)
     const [fullscreenCountdownSeconds, setFullscreenCountdownSeconds] = useState(0)
@@ -203,19 +210,11 @@ function JobInterviewSession() {
         setIsRecording(false)
 
         try {
-            if (interview?.mode === 'practice') {
-                await asyncHandler(async () => {
-                    await api.post(`/interview/practice/result/${interviewId}`, {})
-                })
-                navigate(`/candidate/practice/result/${interviewId}`)
-            } else if (interview?.mode === 'recruitment') {
-                await asyncHandler(async () => {
-                    await api.post(`/interview/recruitment/${interviewId}/complete`, {})
-                })
-                navigate(-1)
-            } else {
-                throw new Error('Interview mode is unavailable.')
-            }
+            await asyncHandler(async () => {
+                await api.post(`/interview/recruitment/${interviewId}/complete`, {})
+            })
+            navigate(-1)
+
         } catch (error) {
             setErrorMsg(error?.response?.data?.message || 'Failed to finish interview')
             setEvaluating(false)

@@ -564,7 +564,8 @@ const getAllJobsInterviews = asyncHandler(async function (req, res) {
         {
             $match: {
                 candidateId: new mongoose.Types.ObjectId(candidateId),
-                mode: "recruitment"
+                mode: "recruitment",
+                status: { $or: ["draft", "completed"] }
             }
         },
         {

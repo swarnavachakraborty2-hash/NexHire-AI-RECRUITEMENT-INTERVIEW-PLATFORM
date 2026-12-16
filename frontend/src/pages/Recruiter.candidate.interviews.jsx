@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios'
 
-function getStatusBadge(status) {
-  switch (status?.toLowerCase()) {
-    case 'completed':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200'
-    case 'active':
-      return 'bg-amber-50 text-amber-700 border-amber-200'
-    case 'abandoned':
-      return 'bg-rose-50 text-rose-700 border-rose-200'
-    default:
-      return 'bg-rose-50 text-rose-700 border-rose-200'
+function getInterviewStatus(interview) {
+  if (interview.isAbandoned) {
+    return { label: 'Abandoned', className: 'bg-rose-50 text-rose-700 border-rose-200' }
   }
+  if (interview.isCompleted) {
+    return { label: 'Completed', className: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+  }
+  if (interview.isActive) {
+    return { label: 'Active', className: 'bg-amber-50 text-amber-700 border-amber-200' }
+  }
+  return { label: 'Not completed', className: 'bg-amber-50 text-amber-700 border-amber-200' }
 }
 
 function RecruiterCandidateInterviews() {
@@ -96,6 +96,7 @@ function RecruiterCandidateInterviews() {
         ) : (
           <div className="space-y-4">
             {interviews.map((interview) => {
+              const interviewStatus = getInterviewStatus(interview)
               const createdDate = interview.createdAt
                 ? new Date(interview.createdAt).toLocaleDateString('en-US', {
                     month: 'short',
@@ -112,8 +113,8 @@ function RecruiterCandidateInterviews() {
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-base font-extrabold text-slate-900">{interview.title}</h3>
-                      <span className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold border capitalize ${getStatusBadge(interview.status)}`}>
-                        {interview.status || 'draft'}
+                      <span className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold border ${interviewStatus.className}`}>
+                        {interviewStatus.label}
                       </span>
                     </div>
 
@@ -133,7 +134,7 @@ function RecruiterCandidateInterviews() {
                     )}
                   </div>
 
-                  {interview.status?.toLowerCase() === 'completed' ? (
+                  {interview.isCompleted ? (
                     <button
                       onClick={() =>
                         navigate(`/recruiter/job/${id}/${companyId}/${candidateId}/${interview._id}/report`)
@@ -142,7 +143,7 @@ function RecruiterCandidateInterviews() {
                     >
                       View Report
                     </button>
-                  ) : interview.status?.toLowerCase() === 'abandoned' ? (
+                  ) : interview.isAbandoned ? (
                     <span className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold shrink-0">
                       Abandoned · no report
                     </span>

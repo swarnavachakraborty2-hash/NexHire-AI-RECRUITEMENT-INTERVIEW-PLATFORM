@@ -432,6 +432,20 @@ const getJobCandidateInterviews = asyncHandler(async function (req, res) {
                         then: true,
                         else: false
                     }
+                },
+                isAbandoned: {
+                    $cond: {
+                        if: { $eq: ["$status", "abandoned"] },
+                        then: true,
+                        else: false
+                    }
+                },
+                isActive: {
+                    $cond: {
+                        if: { $eq: ["$status", "active"] },
+                        then: true,
+                        else: false
+                    }
                 }
             }
         }
@@ -565,7 +579,7 @@ const getAllJobsInterviews = asyncHandler(async function (req, res) {
             $match: {
                 candidateId: new mongoose.Types.ObjectId(candidateId),
                 mode: "recruitment",
-                status: { $or: ["draft", "completed"] }
+                status: { $in: ["draft", "completed"] }
             }
         },
         {

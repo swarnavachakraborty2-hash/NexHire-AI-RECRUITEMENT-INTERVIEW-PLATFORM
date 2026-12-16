@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios'
 import AiInterviewerAvatar from '../components/AiInterviewerAvatar.jsx'
+import InterviewRecorder from "../components/InterviewRecorder.jsx"
 
 function formatClock(totalSeconds) {
     const safe = Math.max(0, Number(totalSeconds) || 0)
@@ -21,7 +22,6 @@ function JobInterviewSession() {
     const [questions, setQuestions] = useState([])
     const [currentIndex, setCurrentIndex] = useState(0)
     const [loading, setLoading] = useState(true)
-    const [videoRecording, setVideoRecording] = useState(false)
 
     //answer states
     const [submitting, setSubmitting] = useState(false)
@@ -31,6 +31,10 @@ function JobInterviewSession() {
     const [textAnswer, setTextAnswer] = useState('')
     const [codeAnswer, setCodeAnswer] = useState('')
     const [isRecording, setIsRecording] = useState(false)
+
+    //video recording state
+    const [videoRecording, setVideoRecording] = useState(false)
+    const [stopVideoRequested, setStopVideoRequested] = useState(false)
 
     //fullcreen tracking states
     const [fullscreenExitCount, setFullscreenExitCount] = useState(0)
@@ -44,6 +48,7 @@ function JobInterviewSession() {
     const autoFinishRef = useRef(false)
     const abandoningRef = useRef(false)
     const wasFullscreenRef = useRef(false)
+    const recordedVideoBlobRef = useRef(null)
 
     const currentQuestion = questions[currentIndex] || null
     const isCodingQuestion = currentQuestion?.answerType === 'coding' ||
@@ -89,8 +94,10 @@ function JobInterviewSession() {
                             setShowFullscreenWarning(false)
                             setFullscreenCountdownSeconds(0)
                             setAbandonFailed(false)
+                            setVideoRecording(true)
                         }, 2000)
                     }
+
                 })
             } catch (error) {
                 if (mounted) {
@@ -208,6 +215,7 @@ function JobInterviewSession() {
         setEvaluating(true)
         recognitionRef.current?.stop()
         setIsRecording(false)
+        setStopVideoRequested(true)
 
         try {
             await asyncHandler(async () => {
@@ -461,6 +469,15 @@ function JobInterviewSession() {
                                 questionId={currentQuestion?._id}
                                 questionText={currentQuestion?.questionText}
                             />
+                            {videoRecording && (
+                                <InterviewRecorder
+                                    startRequested={videoRecording}
+                                    stopRequested={stopVideoRequested}
+                                    onRecordingReady={(blob) => {
+                                        recordedVideoBlobRef.current = blob
+                                    }}
+                                />
+                            )}
                         </div>
                     </div>
 

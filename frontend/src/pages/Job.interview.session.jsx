@@ -35,6 +35,7 @@ function JobInterviewSession() {
     //video recording state
     const [videoRecording, setVideoRecording] = useState(false)
     const [stopVideoRequested, setStopVideoRequested] = useState(false)
+    const [status, setStatus] = useState(null)
 
     //fullcreen tracking states
     const [fullscreenExitCount, setFullscreenExitCount] = useState(0)
@@ -49,6 +50,7 @@ function JobInterviewSession() {
     const abandoningRef = useRef(false)
     const wasFullscreenRef = useRef(false)
     const recordedVideoBlobRef = useRef(null)
+    const finishAfterRecordingRef = useRef(false)
 
     const currentQuestion = questions[currentIndex] || null
     const isCodingQuestion = currentQuestion?.answerType === 'coding' ||
@@ -209,13 +211,12 @@ function JobInterviewSession() {
     }, [fullscreenCountdownSeconds, showFullscreenWarning, abandonSession, fullscreenExitCount])
 
 
-    const handleFinishInterview = useCallback(async () => {
+    const completeInterview = useCallback(async () => {
         if (!session?._id || evaluating) return
 
         setEvaluating(true)
         recognitionRef.current?.stop()
         setIsRecording(false)
-        setStopVideoRequested(true)
 
         try {
             await asyncHandler(async () => {
@@ -227,7 +228,30 @@ function JobInterviewSession() {
             setErrorMsg(error?.response?.data?.message || 'Failed to finish interview')
             setEvaluating(false)
         }
-    }, [session?._id, evaluating, interview, interviewId, navigate])
+    }, [session?._id, evaluating, interviewId, navigate])
+
+
+    const handleFinishInterview = () => {
+        if (!session?._id || finishAfterRecordingRef.current) return
+
+        if (status !== 'recording') {
+            abandonSession()
+            return
+        }
+
+        finishAfterRecordingRef.current = true
+        setStopVideoRequested(true)//requests for stoping and storing video recording in ref
+    }
+
+    const handleRecordingReady = async (blob) => {
+        recordedVideoBlobRef.current = blob
+
+        if (finishAfterRecordingRef.current == true && blob.size !== 0) {
+            finishAfterRecordingRef.current = false
+            return completeInterview()
+        }
+        abandonSession()
+    }
 
     useEffect(() => {
         if (loading || evaluating || timeLeft === null) return
@@ -324,7 +348,7 @@ function JobInterviewSession() {
             })
 
             if (isLastQuestion || nextQuestionIndex >= questions.length) {
-                await handleFinishInterview()
+                handleFinishInterview()
             } else if (questions[nextQuestionIndex]) {
                 setCurrentIndex(nextQuestionIndex)
                 setTextAnswer('')
@@ -473,9 +497,8 @@ function JobInterviewSession() {
                                 <InterviewRecorder
                                     startRequested={videoRecording}
                                     stopRequested={stopVideoRequested}
-                                    onRecordingReady={(blob) => {
-                                        recordedVideoBlobRef.current = blob
-                                    }}
+                                    onRecordingReady={handleRecordingReady}
+                                    onStatusChange={setStatus}
                                 />
                             )}
                         </div>

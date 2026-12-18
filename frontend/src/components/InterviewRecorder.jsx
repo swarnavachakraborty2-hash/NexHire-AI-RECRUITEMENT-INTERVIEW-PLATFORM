@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useReactMediaRecorder } from 'react-media-recorder'
 
-function InterviewRecorder({ startRequested, stopRequested, onRecordingReady }) {
+function InterviewRecorder({ startRequested, stopRequested, onRecordingReady, onStatusChange }) {
     const previewRef = useRef(null)
     const {
         status,
@@ -21,6 +21,10 @@ function InterviewRecorder({ startRequested, stopRequested, onRecordingReady }) 
             previewRef.current.srcObject = previewStream || null
         }
     }, [previewStream])
+
+    useEffect(() => {
+        onStatusChange?.(status)
+    }, [status, onStatusChange])
 
     useEffect(() => {
         if (stopRequested) {

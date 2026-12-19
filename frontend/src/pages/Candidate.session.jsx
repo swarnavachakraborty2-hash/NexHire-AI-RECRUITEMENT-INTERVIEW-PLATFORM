@@ -95,13 +95,6 @@ function CandidateInterviewSession() {
           await api.post(`/interview/practice/result/${interviewId}`, {})
         })
         navigate(`/candidate/practice/result/${interviewId}`)
-      } else if (interview?.mode === 'recruitment') {
-        await asyncHandler(async () => {
-          await api.post(`/interview/recruitment/${interviewId}/complete`, {})
-        })
-        navigate(-1)
-      } else {
-        throw new Error('Interview mode is unavailable.')
       }
     } catch (error) {
       setErrorMsg(error?.response?.data?.message || 'Failed to finish interview')
@@ -363,9 +356,8 @@ function CandidateInterviewSession() {
                   type="button"
                   onClick={toggleRecording}
                   disabled={submitting}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold ${
-                    isRecording ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'
-                  } disabled:opacity-50`}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold ${isRecording ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'
+                    } disabled:opacity-50`}
                 >
                   {isRecording ? 'Stop Recording' : 'Start Speaking'}
                 </button>
@@ -385,11 +377,10 @@ function CandidateInterviewSession() {
                   : 'Your spoken transcript or written response will appear here...'
               }
               disabled={!currentQuestion || submitting}
-              className={`flex-1 min-h-[320px] w-full p-4 rounded-xl text-sm leading-relaxed outline-none border resize-none ${
-                isCodingQuestion
+              className={`flex-1 min-h-[320px] w-full p-4 rounded-xl text-sm leading-relaxed outline-none border resize-none ${isCodingQuestion
                   ? 'bg-slate-900 text-emerald-300 font-mono border-slate-800'
                   : 'bg-[#fff9f9] text-slate-800 border-[#f7d6d6]'
-              }`}
+                }`}
             />
           </div>
 

@@ -44,6 +44,9 @@ function CandidateInterviews() {
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
+  const [showWarning, setShowWarning] = useState(false)
+  const [interviewId, setInterviewId] = useState(null)
+  const [warningError, setWarningError] = useState('')
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -75,12 +78,20 @@ function CandidateInterviews() {
   const handleActionClick = (interview) => {
     const status = interview.status?.toLowerCase()
     if (status === 'draft') {
-      try {
-        document.documentElement.requestFullscreen()
-        navigate(`/candidate/interview/session/${interview._id}`)
-      } catch {
-        console.log("click start interview again to enter fullscreen")
+      setInterviewId(interview._id)
+      setWarningError('')
+      setShowWarning(true)
+    }
+  }
+
+  const handleNavigation = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen()
       }
+      navigate(`/candidate/interview/session/${interviewId}`)
+    } catch {
+      setWarningError('Fullscreen could not start. Please try again to continue.')
     }
   }
 
@@ -108,6 +119,79 @@ function CandidateInterviews() {
 
   return (
     <main className="px-6 sm:px-10 py-8 max-w-5xl mx-auto">
+      {showWarning && (
+        <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4 backdrop-blur-sm">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="interview-entry-warning-title"
+            aria-describedby="interview-entry-warning-description"
+            className="w-full max-w-xl rounded-3xl border border-rose-100 bg-white p-6 shadow-2xl sm:p-8"
+          >
+            <div className="mb-5 flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-700" aria-hidden="true">
+                <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.3 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.7 3.86a2 2 0 0 0-3.4 0Z" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-rose-700">Before you begin</p>
+                <h2 id="interview-entry-warning-title" className="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">
+                  Please read these interview requirements
+                </h2>
+              </div>
+            </div>
+
+            <div id="interview-entry-warning-description" className="space-y-4 text-sm leading-relaxed text-slate-600">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <h3 className="font-bold text-slate-900">Stay in fullscreen</h3>
+                <p className="mt-1">
+                  The interview opens in fullscreen. Exiting fullscreen, reloading the page, or leaving the session may mark your interview as abandoned, and it may not be considered.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+                <h3 className="font-bold text-slate-900">Camera and microphone recording is required</h3>
+                <p className="mt-1">
+                  Your camera video and microphone audio will be recorded throughout the interview and included in the interview report for the recruiting team to review. When your browser asks, allow camera and microphone access. If you deny access or recording cannot start, the interview may be marked abandoned and not considered.
+                </p>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                Select <span className="font-bold text-slate-700">Agree and Continue</span> only if you understand and accept these requirements.
+              </p>
+            </div>
+
+            {warningError && (
+              <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-medium text-rose-700">
+                {warningError}
+              </p>
+            )}
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWarning(false)
+                  setInterviewId(null)
+                  setWarningError('')
+                }}
+                className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+              >
+                Not now
+              </button>
+              <button
+                type="button"
+                onClick={handleNavigation}
+                className="rounded-xl bg-rose-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-700"
+              >
+                Agree and Continue
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* Breadcrumbs */}
       <div className="flex items-center text-xs text-slate-500 mb-4">
         <div className="flex items-center gap-2">

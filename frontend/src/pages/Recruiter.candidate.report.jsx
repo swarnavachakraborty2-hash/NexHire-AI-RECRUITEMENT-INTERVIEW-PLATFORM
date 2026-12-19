@@ -26,6 +26,7 @@ function RecruiterCandidateReport() {
   const [qaBreakdown, setQaBreakdown] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
+  const [recording, setrecording] = useState("")
 
   useEffect(() => {
     let isMounted = true
@@ -41,6 +42,7 @@ function RecruiterCandidateReport() {
           if (isMounted && data) {
             setEvaluation(data.evaluation || null)
             setQaBreakdown(data.questionAndAnswers || [])
+            setrecording(data.videoRecording)
           }
         })
       } catch (err) {
@@ -195,6 +197,22 @@ function RecruiterCandidateReport() {
             <h2 className="text-sm font-extrabold text-slate-900 mb-2">Executive Summary</h2>
             <p className="text-sm text-slate-600 leading-relaxed">{summaryText}</p>
           </div>
+        )}
+
+        {recording && (
+          <section aria-labelledby="interview-recording-title" className="rounded-2xl border border-[#f7d6d6] bg-white p-5 shadow-xs sm:p-6">
+            <div className="mb-4">
+              <h2 id="interview-recording-title" className="text-base font-extrabold text-slate-900">Interview Recording</h2>
+              <p className="mt-1 text-xs text-slate-500">Review the candidate&apos;s camera and microphone recording.</p>
+            </div>
+            <video
+              src={recording}
+              controls
+              playsInline
+              preload="metadata"
+              className="aspect-video max-h-[32rem] w-full rounded-xl bg-slate-950 object-contain"
+            />
+          </section>
         )}
 
         {/* Strengths / Weaknesses / Recommendations */}

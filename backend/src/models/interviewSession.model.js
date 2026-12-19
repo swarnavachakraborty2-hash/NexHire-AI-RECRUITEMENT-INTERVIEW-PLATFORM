@@ -33,6 +33,10 @@ const interviewSessionSchema = new mongoose.Schema({
     completedAt: {
         type: Date,
         default: Date.now()
+    },
+    recordingUrl: {
+        type: String,
+        default: null
     }
 }, {
     timestamps: true

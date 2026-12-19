@@ -243,14 +243,29 @@ function JobInterviewSession() {
         setStopVideoRequested(true)//requests for stoping and storing video recording in ref
     }
 
+
+    const uploadRecording = (blob) => {
+        const extension = blob.type.includes("mp4") ? "mp4" : "webm"
+        const formdata = new FormData()
+        formdata.append("recording", blob, `interview.${extension}`)
+
+        return asyncHandler(() => api.post(`/interview/sessions/${session._id}/recording`, formdata))
+    }
+
+
     const handleRecordingReady = async (blob) => {
         recordedVideoBlobRef.current = blob
 
-        if (finishAfterRecordingRef.current == true && blob.size !== 0) {
-            finishAfterRecordingRef.current = false
-            return completeInterview()
+        if (!finishAfterRecordingRef.current || !blob?.size) {
+            abandonSession()
+            return
         }
-        abandonSession()
+        try {
+            await uploadRecording(blob)
+            await completeInterview()
+        } catch (err) {
+            setErrorMsg(err?.response?.data?.message || 'The interview recording could not be saved.')
+        }
     }
 
     useEffect(() => {
@@ -417,6 +432,18 @@ function JobInterviewSession() {
                     </div>
                 </div>
             </header>
+
+            {session?._id && status !== 'recording' && !stopVideoRequested && !isAbandoning && (
+                <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-8">
+                    <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                        <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 text-xs font-extrabold text-white">!</span>
+                        <p>
+                            <span className="font-bold">Video recording is not active.</span>{' '}
+                            Your interview will not be considered if recording is unavailable when you finish. Please allow camera and microphone access when prompted.
+                        </p>
+                    </div>
+                </div>
+            )}
 
             {showFullscreenWarning && (
                 <div className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4">

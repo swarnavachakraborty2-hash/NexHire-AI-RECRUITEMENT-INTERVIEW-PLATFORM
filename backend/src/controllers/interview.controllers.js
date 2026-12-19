@@ -2,7 +2,6 @@ import asyncHandler from "../utils/asyncHandler.js";
 import apiError from "../utils/apiError.js";
 import apiResponse from "../utils/apiResponse.js";
 import uploadFile from "../utils/cloudinary.js";
-import companyModel from "../models/company.model.js";
 import companyMemberModel from "../models/companyMember.model.js";
 import aiServices from "../services/gemini.service.js";
 import interviewService from "../services/interview.service.js";
@@ -13,14 +12,9 @@ import answerModel from "../models/answer.model.js";
 import evaluationModel from "../models/evaluation.model.js";
 import userModel from "../models/user.model.js";
 import mongoose from "mongoose";
-import { date, int } from "zod";
-import candidateModel from "../models/candidate.model.js";
-import applicationModel from "../models/application.model.js";
-
 
 
 const createPracticeInterview = asyncHandler(async function (req, res) {
-
     const { title, interviewType, difficulty, duration, answerModes, topics } = req.body
     if (!title || !interviewType || !difficulty || !duration) {
         throw new apiError(400, "Please provide all required fields: title, interviewType, difficulty, and duration");
@@ -499,10 +493,11 @@ const getCandidateInterviewReport = asyncHandler(async function (req, res) {
         throw new apiError(403, "you are not authorized to view this interview report")
     }
 
-    const session = await interviewSessionModel.findOne({ interviewId, candidateId }).sort({ createdAt: -1 }).select("_id")
+    const session = await interviewSessionModel.findOne({ interviewId, candidateId }).sort({ createdAt: -1 }).select("_id recordingUrl")
     if (!session) {
         throw new apiError(400, "no session created yet")
     }
+    const videoRecording = session.recordingUrl
 
     const questions = await interviewQuestionModel.find({ interviewId }).sort({ questionNumber: 1 })
     const answers = await answerModel.find({ sessionId: session._id })
@@ -528,7 +523,7 @@ const getCandidateInterviewReport = asyncHandler(async function (req, res) {
     const existingEvaluation = await evaluationModel.findOne({ interviewId, sessionId: session._id, candidateId })
     if (existingEvaluation) {
         return res.status(200).json(
-            new apiResponse(200, "practice interview report is ready", { evaluation: existingEvaluation, questionAndAnswers })
+            new apiResponse(200, "practice interview report is ready", { evaluation: existingEvaluation, questionAndAnswers, videoRecording })
         )
     }
 
@@ -567,7 +562,7 @@ const getCandidateInterviewReport = asyncHandler(async function (req, res) {
     }
 
     return res.status(200).json(
-        new apiResponse(200, "practice interview report is ready", { evaluation, questionAndAnswers })
+        new apiResponse(200, "practice interview report is ready", { evaluation, questionAndAnswers, videoRecording })
     )
 })
 
@@ -794,6 +789,38 @@ const abandonInterview = asyncHandler(async function (req, res) {
     )
 })
 
+const storeInterviewRecording = asyncHandler(async function (req, res) {
+    const candidateId = req.user._id
+    const { sessionId } = req.params
+
+    const session = await interviewSessionModel.findOne({
+        _id: sessionId,
+        candidateId
+    })
+
+    if (!session) {
+        throw new apiError(400, "could not find candidate's session")
+    }
+
+    if (!req.file) {
+        throw new apiError(400, "recording not found")
+    }
+
+    const recording = req.file
+    const result = await uploadFile(recording.path)
+
+    if (!result?.secure_url) {
+        throw new apiError(400, "failed to upload video to cloudinary")
+    }
+
+    session.recordingUrl = result.secure_url
+    await session.save()
+
+    return res.status(200).json(
+        new apiResponse(200, "recording saved successfully", session)
+    )
+})
+
 export default {
     createPracticeInterview,
     getAllPracticeInterviews,
@@ -810,5 +837,6 @@ export default {
     deleteRecruiterInterview,
     deleteCandidateInterview,
     getAllCompletedJobsInterviews,
-    abandonInterview
+    abandonInterview,
+    storeInterviewRecording
 }

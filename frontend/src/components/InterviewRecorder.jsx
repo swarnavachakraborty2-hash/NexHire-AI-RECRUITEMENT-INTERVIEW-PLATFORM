@@ -1,8 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { useReactMediaRecorder } from 'react-media-recorder'
 
+const videoMimeType = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(
+    (type) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)
+)
+const mediaRecorderOptions = videoMimeType ? { mimeType: videoMimeType } : undefined
+const blobPropertyBag = videoMimeType ? { type: videoMimeType.split(';')[0] } : undefined
+
 function InterviewRecorder({ startRequested, stopRequested, onRecordingReady, onStatusChange }) {
     const previewRef = useRef(null)
+    const startAttemptedRef = useRef(false)
     const {
         status,
         startRecording,
@@ -13,6 +20,8 @@ function InterviewRecorder({ startRequested, stopRequested, onRecordingReady, on
         useReactMediaRecorder({
             video: true,
             audio: true,
+            mediaRecorderOptions,
+            blobPropertyBag,
             onStop: (_blobUrl, blob) => onRecordingReady(blob),
         })
 
@@ -23,8 +32,8 @@ function InterviewRecorder({ startRequested, stopRequested, onRecordingReady, on
     }, [previewStream])
 
     useEffect(() => {
-        onStatusChange?.(status)
-    }, [status, onStatusChange])
+        onStatusChange?.(error || status)
+    }, [error, status, onStatusChange])
 
     useEffect(() => {
         if (stopRequested) {
@@ -32,7 +41,13 @@ function InterviewRecorder({ startRequested, stopRequested, onRecordingReady, on
             return
         }
 
-        if (startRequested && (status === 'idle' || status === 'stopped')) {
+        if (!startRequested) {
+            startAttemptedRef.current = false
+            return
+        }
+
+        if (status === 'idle' && !startAttemptedRef.current) {
+            startAttemptedRef.current = true
             startRecording()
         }
     }, [startRequested, stopRequested, status, startRecording, stopRecording])

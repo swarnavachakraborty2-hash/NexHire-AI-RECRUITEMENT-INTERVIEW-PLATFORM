@@ -12,6 +12,10 @@ function formatClock(totalSeconds) {
     return [hrs, mins, secs].map((value) => String(value).padStart(2, '0')).join(':')
 }
 
+function isRecordingSetupComplete(status) {
+    return Boolean(status && !['idle', 'acquiring_media', 'stopping', 'stopped'].includes(status))
+}
+
 function JobInterviewSession() {
     const { interviewId } = useParams()
     const navigate = useNavigate()
@@ -36,8 +40,11 @@ function JobInterviewSession() {
     const [videoRecording, setVideoRecording] = useState(false)
     const [stopVideoRequested, setStopVideoRequested] = useState(false)
     const [status, setStatus] = useState(null)
+    const [finishStage, setFinishStage] = useState(null)
 
     //fullcreen tracking states
+    const [isFullscreen, setIsFullscreen] = useState(() => Boolean(document.fullscreenElement))
+    const [avatarInitialized, setAvatarInitialized] = useState(false)
     const [fullscreenExitCount, setFullscreenExitCount] = useState(0)
     const [showFullscreenWarning, setShowFullscreenWarning] = useState(false)
     const [fullscreenCountdownSeconds, setFullscreenCountdownSeconds] = useState(0)
@@ -51,58 +58,56 @@ function JobInterviewSession() {
     const wasFullscreenRef = useRef(false)
     const recordedVideoBlobRef = useRef(null)
     const finishAfterRecordingRef = useRef(false)
+    const sessionRequestRef = useRef({ id: null, promise: null })//prevents duplicate session loading
+    const recordingUploadedRef = useRef(false)
+    const savingRecordingRef = useRef(false)
+    const avatarInitializedRef = useRef(false)
+    const recorderStatusRef = useRef(null)
 
     const currentQuestion = questions[currentIndex] || null
+    const sessionId = session?._id
     const isCodingQuestion = currentQuestion?.answerType === 'coding' ||
         currentQuestion?.type === 'coding' || Boolean(currentQuestion?.starterCode?.trim())
 
     //loads session and interview details
     useEffect(() => {
         let mounted = true
-        let timer = null
         const loadSession = async () => {
             setLoading(true)
             setErrorMsg('')
             try {
-                await asyncHandler(async () => {
-                    const response = await api.post(`/interview/practice/${interviewId}/start`, {})
-                    const data = response?.data?.data
-
-                    if (!mounted || !data) return
-
-                    const loadedQuestions = Array.isArray(data.questions) ? data.questions : []
-                    const savedIndex = Number(data.session?.currentQuestionIndex) || 0
-                    const safeIndex = Math.min(
-                        Math.max(savedIndex, 0),
-                        Math.max(loadedQuestions.length - 1, 0)
-                    )
-
-                    setInterview(data.interview)
-                    setSession(data.session || null)
-                    setQuestions(loadedQuestions)
-                    setCurrentIndex(safeIndex)
-                    setTimeLeft(Math.max(0, Number(data.interview?.duration) || 20) * 60)
-                    setCodeAnswer(loadedQuestions[safeIndex]?.starterCode || '')
-                    if (loadedQuestions.length === 0) {
-                        setErrorMsg('No questions were found for this interview.')
+                if (sessionRequestRef.current.id !== interviewId) {
+                    sessionRequestRef.current = {
+                        id: interviewId,
+                        promise: asyncHandler(() => api.post(`/interview/practice/${interviewId}/start`, {}))
                     }
+                }
+                const response = await sessionRequestRef.current.promise
+                const data = response?.data?.data
 
-                    if (data.session) {
-                        timer = setTimeout(() => {
-                            if (!mounted) return
+                if (!mounted || !data) return
 
-                            wasFullscreenRef.current = Boolean(document.fullscreenElement)
-                            setFullscreenTrackingReady(true)
-                            setShowFullscreenWarning(false)
-                            setFullscreenCountdownSeconds(0)
-                            setAbandonFailed(false)
-                            setVideoRecording(true)
-                        }, 2000)
-                    }
+                const loadedQuestions = Array.isArray(data.questions) ? data.questions : []
+                const savedIndex = Number(data.session?.currentQuestionIndex) || 0
+                const safeIndex = Math.min(
+                    Math.max(savedIndex, 0),
+                    Math.max(loadedQuestions.length - 1, 0)
+                )
 
-                })
+                setInterview(data.interview)
+                setSession(data.session || null)
+                setQuestions(loadedQuestions)
+                setCurrentIndex(safeIndex)
+                setTimeLeft(Math.max(0, Number(data.interview?.duration) || 20) * 60)
+                setCodeAnswer(loadedQuestions[safeIndex]?.starterCode || '')
+                if (loadedQuestions.length === 0) {
+                    setErrorMsg('No questions were found for this interview.')
+                }
+
+                if (data.session?._id) setVideoRecording(true)
             } catch (error) {
                 if (mounted) {
+                    sessionRequestRef.current = { id: null, promise: null }
                     setErrorMsg(error?.response?.data?.message || 'Failed to start interview session')
                 }
             } finally {
@@ -114,9 +119,6 @@ function JobInterviewSession() {
 
         return () => {
             mounted = false
-            if (timer !== null) {
-                clearTimeout(timer)
-            }
             recognitionRef.current?.stop()
         }
     }, [interviewId])
@@ -155,12 +157,40 @@ function JobInterviewSession() {
     }, [interviewId, navigate])
 
 
-    //runs initialy aftern session loads 
-    useEffect(() => {
-        if (loading || !fullscreenTrackingReady || evaluating || !session?._id) return
+    const recordingSetupComplete = isRecordingSetupComplete(status)
 
+    const tryStartTracking = useCallback(() => {
+        if (loading || !sessionId || !avatarInitializedRef.current ||
+            !isRecordingSetupComplete(recorderStatusRef.current) || !document.fullscreenElement) return
+
+        wasFullscreenRef.current = true
+        setFullscreenTrackingReady(true)
+    }, [loading, sessionId])
+
+    const handleAvatarInitialized = useCallback(() => {
+        avatarInitializedRef.current = true
+        setAvatarInitialized(true)
+        tryStartTracking()
+    }, [tryStartTracking])
+
+    const handleRecorderStatusChange = useCallback((nextStatus) => {
+        recorderStatusRef.current = nextStatus
+        setStatus(nextStatus)
+        tryStartTracking()
+    }, [tryStartTracking])
+
+
+    useEffect(() => {
         const handleFullScreenChange = () => {
-            if (document.fullscreenElement) {
+            const active = Boolean(document.fullscreenElement)
+            setIsFullscreen(active)
+            if (!fullscreenTrackingReady) {
+                if (active) tryStartTracking()
+                return
+            }
+            if (evaluating || finishStage || !sessionId) return
+
+            if (active) {
                 setShowFullscreenWarning(false)
                 setFullscreenCountdownSeconds(0)
                 setAbandonFailed(false)
@@ -184,14 +214,14 @@ function JobInterviewSession() {
         return () => {
             document.removeEventListener('fullscreenchange', handleFullScreenChange)
         }
-    }, [fullscreenTrackingReady, loading, evaluating, session?._id])
+    }, [fullscreenTrackingReady, evaluating, finishStage, sessionId, tryStartTracking])
 
 
     //runs after previous useffect if user is not on fullscreen mode
     useEffect(() => {
         if (
             fullscreenExitCount >= 2 || !fullscreenTrackingReady ||
-            loading || evaluating || !session?._id || !showFullscreenWarning ||
+            loading || evaluating || finishStage || !session?._id || !showFullscreenWarning ||
             document.fullscreenElement || fullscreenCountdownSeconds >= 60//add count of exit max = 2
         ) return
 
@@ -200,7 +230,7 @@ function JobInterviewSession() {
         }, 1000)
 
         return () => window.clearInterval(timer)
-    }, [fullscreenTrackingReady, loading, evaluating, session?._id, showFullscreenWarning, fullscreenCountdownSeconds, fullscreenExitCount])
+    }, [fullscreenTrackingReady, loading, evaluating, finishStage, session?._id, showFullscreenWarning, fullscreenCountdownSeconds, fullscreenExitCount])
 
 
     useEffect(() => {
@@ -212,7 +242,7 @@ function JobInterviewSession() {
 
 
     const completeInterview = useCallback(async () => {
-        if (!session?._id || evaluating) return
+        if (!session?._id) throw new Error('Interview session is missing.')
 
         setEvaluating(true)
         recognitionRef.current?.stop()
@@ -222,54 +252,81 @@ function JobInterviewSession() {
             await asyncHandler(async () => {
                 await api.post(`/interview/recruitment/${interviewId}/complete`, {})
             })
-            navigate(-1)
-
-        } catch (error) {
-            setErrorMsg(error?.response?.data?.message || 'Failed to finish interview')
+            navigate('/candidate/interviews', { replace: true, state: { interviewCompleted: true } })
+        } finally {
             setEvaluating(false)
         }
-    }, [session?._id, evaluating, interviewId, navigate])
+    }, [session?._id, interviewId, navigate])
 
 
-    const handleFinishInterview = () => {
+    const handleFinishInterview = useCallback(() => {
         if (!session?._id || finishAfterRecordingRef.current) return
 
         if (status !== 'recording') {
+            finishAfterRecordingRef.current = true
+            setFinishStage('recording-failed')
             abandonSession()
             return
         }
 
         finishAfterRecordingRef.current = true
-        setStopVideoRequested(true)//requests for stoping and storing video recording in ref
-    }
+        setFinishStage('stopping')
+        setStopVideoRequested(true)
+    }, [session?._id, status, abandonSession])
 
 
-    const uploadRecording = (blob) => {
+    const uploadRecording = useCallback((blob) => {
         const extension = blob.type.includes("mp4") ? "mp4" : "webm"
         const formdata = new FormData()
         formdata.append("recording", blob, `interview.${extension}`)
 
-        return asyncHandler(() => api.post(`/interview/sessions/${session._id}/recording`, formdata))
-    }
+        return asyncHandler(() => api.post(`/interview/sessions/${sessionId}/recording`, formdata))
+    }, [sessionId])
 
+
+    const saveAndCompleteInterview = useCallback(async (blob) => {
+        if (savingRecordingRef.current || !blob?.size) return
+        savingRecordingRef.current = true
+        setErrorMsg('')
+
+        try {
+            if (!recordingUploadedRef.current) {
+                setFinishStage('uploading')
+                await uploadRecording(blob)
+                recordingUploadedRef.current = true
+            }
+            setFinishStage('completing')
+            await completeInterview()
+        } catch (error) {
+            setErrorMsg(error?.response?.data?.message || error?.message || 'The interview could not be saved. Please retry.')
+            setFinishStage('failed')
+        } finally {
+            savingRecordingRef.current = false
+        }
+    }, [uploadRecording, completeInterview])
+    
 
     const handleRecordingReady = async (blob) => {
+        if (abandoningRef.current) return
         recordedVideoBlobRef.current = blob
 
         if (!finishAfterRecordingRef.current || !blob?.size) {
+            finishAfterRecordingRef.current = true
+            setFinishStage('recording-failed')
             abandonSession()
             return
         }
-        try {
-            await uploadRecording(blob)
-            await completeInterview()
-        } catch (err) {
-            setErrorMsg(err?.response?.data?.message || 'The interview recording could not be saved.')
-        }
+        await saveAndCompleteInterview(blob)
     }
 
     useEffect(() => {
-        if (loading || evaluating || timeLeft === null) return
+        if (finishStage !== 'stopping') return
+        const timeout = window.setTimeout(() => setFinishStage('recording-failed'), 15000)
+        return () => window.clearTimeout(timeout)
+    }, [finishStage])
+
+    useEffect(() => {
+        if (loading || !fullscreenTrackingReady || showFullscreenWarning || finishStage || evaluating || timeLeft === null) return
 
         if (timeLeft <= 0) {
             if (!autoFinishRef.current && session?._id) {
@@ -284,7 +341,7 @@ function JobInterviewSession() {
         }, 1000)
 
         return () => window.clearInterval(timer)
-    }, [loading, evaluating, timeLeft, session?._id, handleFinishInterview])
+    }, [loading, fullscreenTrackingReady, showFullscreenWarning, finishStage, evaluating, timeLeft, session?._id, handleFinishInterview])
 
 
     const toggleRecording = () => {
@@ -329,7 +386,7 @@ function JobInterviewSession() {
     }
 
     const onSubmitAnswer = async () => {
-        if (!session?._id || !currentQuestion?._id || submitting) return
+        if (!session?._id || !currentQuestion?._id || submitting || finishAfterRecordingRef.current) return
 
         setSubmitting(true)
         setErrorMsg('')
@@ -390,24 +447,6 @@ function JobInterviewSession() {
         )
     }
 
-    if (evaluating) {
-        return (
-            <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-6">
-                <div className="bg-slate-800 rounded-2xl border border-slate-700 p-10 text-center max-w-md w-full shadow-xl">
-                    <div className="w-12 h-12 rounded-full border-4 border-rose-500/30 border-t-rose-500 animate-spin mx-auto mb-5" />
-                    <h2 className="text-lg font-extrabold">
-                        {interview?.mode === 'practice' ? 'Evaluating Your Interview' : 'Finishing Your Interview'}
-                    </h2>
-                    <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                        {interview?.mode === 'practice'
-                            ? 'NexHire AI is reviewing your responses and generating your scorecard.'
-                            : 'Saving your completed interview session.'}
-                    </p>
-                </div>
-            </div>
-        )
-    }
-
     return (
         <div className="min-h-screen bg-[#fdeaea] flex flex-col font-sans">
             <header className="bg-slate-900 text-white border-b border-slate-800 px-4 sm:px-8 py-3.5">
@@ -433,7 +472,7 @@ function JobInterviewSession() {
                 </div>
             </header>
 
-            {session?._id && status !== 'recording' && !stopVideoRequested && !isAbandoning && (
+            {session?._id && fullscreenTrackingReady && status !== 'recording' && !stopVideoRequested && !isAbandoning && (
                 <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-8">
                     <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                         <span aria-hidden="true" className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 text-xs font-extrabold text-white">!</span>
@@ -442,6 +481,59 @@ function JobInterviewSession() {
                             Your interview will not be considered if recording is unavailable when you finish. Please allow camera and microphone access when prompted.
                         </p>
                     </div>
+                </div>
+            )}
+
+            {session?._id && !fullscreenTrackingReady && (
+                <div className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4">
+                    <section role="dialog" aria-modal="true" aria-labelledby="setup-title" className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-xl">
+                        <h2 id="setup-title" className="text-lg font-bold text-slate-900">Preparing your interview</h2>
+                        <p className="mt-2 text-sm text-slate-600">
+                            {!recordingSetupComplete
+                                ? 'Please respond to the camera and microphone permission prompt.'
+                                : !avatarInitialized
+                                    ? 'Loading your virtual interviewer…'
+                                    : !isFullscreen
+                                        ? 'Enter fullscreen to begin. Tracking starts after setup is complete.'
+                                        : 'Starting your interview…'}
+                        </p>
+                        {recordingSetupComplete && avatarInitialized && !isFullscreen && (
+                            <button type="button" onClick={resumeFullScreen} className="mt-5 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white">
+                                Enter fullscreen
+                            </button>
+                        )}
+                        {errorMsg && <p role="alert" className="mt-3 text-sm text-rose-700">{errorMsg}</p>}
+                    </section>
+                </div>
+            )}
+
+            {finishStage && (
+                <div className="fixed inset-0 z-[110] grid place-items-center bg-black/70 p-4">
+                    <section role="dialog" aria-modal="true" aria-labelledby="finish-title" className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-xl">
+                        <h2 id="finish-title" className="text-lg font-bold text-slate-900">
+                            {finishStage === 'failed' ? 'Interview could not be saved'
+                                : finishStage === 'recording-failed' ? 'Recording could not be finalized'
+                                    : 'Finishing your interview'}
+                        </h2>
+                        <p className="mt-2 text-sm text-slate-600">
+                            {finishStage === 'stopping' ? 'Finalizing your recording…'
+                                : finishStage === 'uploading' ? 'Uploading your recording. Please keep this page open.'
+                                    : finishStage === 'completing' ? 'Saving your completed interview…'
+                                        : finishStage === 'recording-failed'
+                                            ? (abandonFailed ? errorMsg : isAbandoning ? 'Ending the interview…' : 'No usable recording was returned. End the interview to continue.')
+                                            : errorMsg}
+                        </p>
+                        {finishStage === 'failed' && (
+                            <button type="button" onClick={() => saveAndCompleteInterview(recordedVideoBlobRef.current)} className="mt-5 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white">
+                                Retry saving
+                            </button>
+                        )}
+                        {finishStage === 'recording-failed' && (
+                            <button type="button" disabled={isAbandoning} onClick={abandonSession} className="mt-5 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+                                {isAbandoning ? 'Ending interview…' : 'End interview'}
+                            </button>
+                        )}
+                    </section>
                 </div>
             )}
 
@@ -519,13 +611,15 @@ function JobInterviewSession() {
                             <AiInterviewerAvatar
                                 questionId={currentQuestion?._id}
                                 questionText={currentQuestion?.questionText}
+                                onInitialized={handleAvatarInitialized}
+                                speechEnabled={fullscreenTrackingReady}
                             />
                             {videoRecording && (
                                 <InterviewRecorder
                                     startRequested={videoRecording}
                                     stopRequested={stopVideoRequested}
                                     onRecordingReady={handleRecordingReady}
-                                    onStatusChange={setStatus}
+                                    onStatusChange={handleRecorderStatusChange}
                                 />
                             )}
                         </div>
@@ -571,7 +665,7 @@ function JobInterviewSession() {
                                 <button
                                     type="button"
                                     onClick={toggleRecording}
-                                    disabled={submitting}
+                                    disabled={submitting || !fullscreenTrackingReady || Boolean(finishStage)}
                                     className={`px-4 py-2 rounded-xl text-xs font-bold ${isRecording ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'
                                         } disabled:opacity-50`}
                                 >
@@ -592,7 +686,7 @@ function JobInterviewSession() {
                                     ? '// Write your code here...'
                                     : 'Your spoken transcript or written response will appear here...'
                             }
-                            disabled={!currentQuestion || submitting}
+                            disabled={!currentQuestion || submitting || !fullscreenTrackingReady || Boolean(finishStage)}
                             className={`flex-1 min-h-[320px] w-full p-4 rounded-xl text-sm leading-relaxed outline-none border resize-none ${isCodingQuestion
                                 ? 'bg-slate-900 text-emerald-300 font-mono border-slate-800'
                                 : 'bg-[#fff9f9] text-slate-800 border-[#f7d6d6]'
@@ -607,7 +701,7 @@ function JobInterviewSession() {
                         <button
                             type="button"
                             onClick={onSubmitAnswer}
-                            disabled={submitting || !currentQuestion}
+                            disabled={submitting || !currentQuestion || !fullscreenTrackingReady || Boolean(finishStage)}
                             className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold"
                         >
                             {submitting

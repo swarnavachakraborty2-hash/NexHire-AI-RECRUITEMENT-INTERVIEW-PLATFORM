@@ -4,7 +4,7 @@ import { LipsyncEn } from '@met4citizen/talkinghead/modules/lipsync-en.mjs'
 import api from "../api/axios.js"
 
 
-function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
+function AiInterviewerAvatar({ isSpeaking, questionId, questionText, onInitialized, speechEnabled = true }) {
   const containerRef = useRef(null)
   const headRef = useRef(null)
   const [avatarError, setAvatarError] = useState(false)
@@ -92,7 +92,10 @@ function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
           })
         } catch (error) {
           console.error('Failed to load Julia avatar:', error)
-          if (isMounted) setAvatarError(true)
+          if (isMounted) {
+            setAvatarError(true)
+            onInitialized?.()
+          }
           return
         }
 
@@ -101,9 +104,13 @@ function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
           return
         }
         setSpeechReady(true)
+        onInitialized?.()
       } catch (error) {
         console.error('Failed to initialize interviewer speech:', error)
-        if (isMounted) setSpeechError(true)
+        if (isMounted) {
+          setSpeechError(true)
+          onInitialized?.()
+        }
       }
     }
 
@@ -114,12 +121,12 @@ function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
       headRef.current?.stop()
       container?.replaceChildren()
     }
-  }, [])
+  }, [onInitialized])
 
 
   useEffect(() => {
     const head = headRef.current
-    if (!speechReady || !questionText || !head) return
+    if (!speechEnabled || !speechReady || !questionText || !head) return
 
     const controller = new AbortController()
     head.stopSpeaking()
@@ -156,7 +163,7 @@ function AiInterviewerAvatar({ isSpeaking, questionId, questionText }) {
       controller.abort()
       head.stopSpeaking()
     }
-  }, [speechReady, questionId, questionText])
+  }, [speechEnabled, speechReady, questionId, questionText])
 
 
   return (

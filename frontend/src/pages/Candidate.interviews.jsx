@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios'
 
 const DEFAULT_LOGO = 'https://ui-avatars.com/api/?background=0f172a&color=fff&bold=true&size=128'
@@ -48,6 +48,7 @@ function CandidateInterviews() {
   const [interviewId, setInterviewId] = useState(null)
   const [warningError, setWarningError] = useState('')
   const navigate = useNavigate()
+  const location = useLocation()
 
   useEffect(() => {
     let isMounted = true
@@ -119,6 +120,11 @@ function CandidateInterviews() {
 
   return (
     <main className="px-6 sm:px-10 py-8 max-w-5xl mx-auto">
+      {location.state?.interviewCompleted && (
+        <div role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+          Interview completed. Your recording and responses have been saved for the recruiting team.
+        </div>
+      )}
       {showWarning && (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/75 p-4 backdrop-blur-sm">
           <section

@@ -7,12 +7,14 @@ import RecruiterHome from './pages/Recruiter.home'
 import CandidateHome from './pages/Candidate.home'
 import Sidebar from './components/Sidebar'
 import CandidateProfile from './pages/Candidate.profile'
+import CandidateProfileSetup from './pages/Candidate.ProfileSetup'
 import CandidateApplications from './pages/Candidate.applications'
 import CandidateInterviews from './pages/Candidate.interviews'
 import CandidatePractice from './pages/Candidate.practice'
 import CandidateJob from './pages/Candidate.job'
 import RecruiterJob from './pages/Recruiter.job'
 import RecruiterProfile from './pages/Recruiter.profile'
+import RecruiterProfileSetup from './pages/Recruiter.ProfileSetup'
 import CandidateSession from './pages/Candidate.session'
 import CandidatePracticeResult from './pages/Candidate.practice.result'
 import RecruiterCandidateInterviews from './pages/Recruiter.candidate.interviews'
@@ -31,6 +33,7 @@ function App() {
         {/* Recruiter Portal */}
         <Route path="/recruiter/home" element={<RecruiterHome />} />
         <Route path="/recruiter/profile" element={<RecruiterProfile />} />
+        <Route path="/recruiter/profile-setup" element={<RecruiterProfileSetup />} />
         <Route path="/recruiter/jobs/:id" element={<RecruiterJob />} />
         <Route path="/recruiter/job/:id" element={<RecruiterJob />} />
         <Route path="/recruiter/job/:id/:companyId/:candidateId" element={<RecruiterCandidateInterviews />} />
@@ -48,6 +51,7 @@ function App() {
         <Route path="/candidate/interview/session/:interviewId" element={<JobInterviewSession />} />
         <Route path="/candidate/practice/result/:interviewId" element={<CandidatePracticeResult />} />
         <Route path="/candidate/profile" element={<CandidateProfile />} />
+        <Route path="/candidate/profile-setup" element={<CandidateProfileSetup />} />
         <Route path="/candidate/job/:id" element={<CandidateJob />} />
         {/* Fallback route */}
         <Route path="*" element={<Navigate to="/" replace />} />

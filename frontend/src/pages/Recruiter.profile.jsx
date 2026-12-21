@@ -1,40 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios.js'
+import { ClearAccessToken } from '../api/memory.tokenStore.js'
+import UpdateAccount from '../components/UpdateAccount.jsx'
 
 const DEFAULT_AVATAR = 'https://ui-avatars.com/api/?background=f43f5e&color=fff&bold=true&size=128'
-
-// UI preview companies for the Join Company dropdown design (replace with /company/search-companies API response)
-const PREVIEW_COMPANIES = [
-  {
-    _id: 'preview-1',
-    name: 'NexHire Technologies',
-    industry: 'AI & Recruitment Tech',
-    website: 'https://nexhire.ai',
-    logo: '',
-  },
-  {
-    _id: 'preview-2',
-    name: 'Ardent Collaborations',
-    industry: 'Software Engineering',
-    website: 'https://ardentcollab.com',
-    logo: '',
-  },
-  {
-    _id: 'preview-3',
-    name: 'Vertex Cloud Systems',
-    industry: 'Cloud Infrastructure',
-    website: 'https://vertexcloud.io',
-    logo: '',
-  },
-  {
-    _id: 'preview-4',
-    name: 'Lumina Product Labs',
-    industry: 'SaaS & Design',
-    website: 'https://luminaprod.co',
-    logo: '',
-  },
-]
 
 function formatDate(dateString) {
   if (!dateString) return 'Not available'
@@ -75,11 +45,9 @@ export default function RecruiterProfile() {
   const [companyExists, setCompanyExists] = useState(false)
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState(null)
-
-  // Join Existing Company Search UI State
-  const [showJoinSearch, setShowJoinSearch] = useState(false)
-  const [companySearchQuery, setCompanySearchQuery] = useState('')
-  const [companyList] = useState(PREVIEW_COMPANIES)
+  const [showDeleteWarning, setShowDeleteWarning] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     let isMounted = true
@@ -127,33 +95,18 @@ export default function RecruiterProfile() {
     }
   }, [])
 
-  // Redirect placeholder for Edit Account button (user will wire routing/page)
-  const handleEditAccount = () => {
-    // TODO: Redirect to Edit Account page
-  }
-
-  // Placeholder handlers for Create / Join Company actions (user will provide API calls)
-  const handleCreateNewCompany = () => {
-    // TODO: Open Create Company flow / redirect
-  }
-
-  const handleJoinCompanySelect = () => {
-    // TODO: Wire POST /company/join/:companyId API call
-  }
-
   const onUpdateCompanyLogo = async (e) => {
     const file = e.target.files?.[0]
     const companyId = companyDetails?.companyId?._id
     if (!file || !companyId) return
+    setErrorMsg(null)
 
     try {
       const formData = new FormData()
       formData.append('logo', file)
 
       await asyncHandler(async () => {
-        const res = await api.patch(`/company/logo/${companyId}`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        })
+        const res = await api.patch(`/company/logo/${companyId}`, formData)
         if (res?.data?.data) {
           setCompanyDetails((prev) =>
             prev ? { ...prev, companyId: res.data.data } : prev
@@ -170,27 +123,26 @@ export default function RecruiterProfile() {
     }
   }
 
-  const onLeaveCompany = async () => {
-    const companyId = companyDetails?.companyId?._id
-    if (!companyId) return
-
+  const onDeleteAccount = async () => {
+    if (deleting) return
+    setDeleting(true)
+    setDeleteError('')
     try {
-      await asyncHandler(async () => {
-        await api.delete(`/company/leave/${companyId}`)
-        setCompanyDetails(null)
-        setCompanyExists(false)
-      })
+      await asyncHandler(() => api.delete('/user/delete'))
+      try {
+        await api.get('/user/logout')
+      } catch {
+        // The account may already be unavailable to the logout endpoint.
+      }
+      ClearAccessToken()
+      navigate('/register', { replace: true })
     } catch (err) {
-      console.error('Failed to leave company:', err)
-      setErrorMsg(err?.response?.data?.message || 'Failed to leave company.')
+      setDeleteError(err?.response?.data?.message || 'Could not delete your account.')
+      setDeleting(false)
     }
   }
 
   const company = companyDetails?.companyId || null
-
-  const filteredCompanies = companyList.filter((item) =>
-    item.name.toLowerCase().includes(companySearchQuery.trim().toLowerCase())
-  )
 
   return (
     <main className="min-h-screen bg-[#fdeaea] px-4 sm:px-8 lg:px-12 py-8 font-sans">
@@ -311,17 +263,27 @@ export default function RecruiterProfile() {
                       </span>
                     </div>
 
-                    {/* Edit Account Button directly under user details */}
-                    <div className="pt-3">
+                    {/* Account actions */}
+                    <div className="flex flex-wrap gap-2 pt-3">
                       <button
                         type="button"
-                        onClick={handleEditAccount}
+                        onClick={() => document.getElementById('update-account')?.scrollIntoView({ behavior: 'smooth' })}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition shadow-xs cursor-pointer"
                       >
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                         </svg>
-                        <span>Edit Account</span>
+                        <span>Update Account</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError('')
+                          setShowDeleteWarning(true)
+                        }}
+                        className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                      >
+                        Delete Account
                       </button>
                     </div>
                   </div>
@@ -353,6 +315,8 @@ export default function RecruiterProfile() {
                 </div>
               </div>
             </section>
+
+            {currUser?._id && <UpdateAccount user={currUser} onUpdated={setCurrUser} />}
 
             {/* ══════════════════════════════════════════════════════════════════ */}
             {/* CONDITIONAL SECTION: COMPANY EXISTS vs NO COMPANY                */}
@@ -495,11 +459,12 @@ export default function RecruiterProfile() {
                         </>
                       )}
 
-                      {companyDetails?.role !== 'owner' && (
+                      {companyDetails?.role === 'owner' && (
                         <button
                           type="button"
-                          onClick={onLeaveCompany}
-                          className="px-3.5 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold transition cursor-pointer"
+                          disabled
+                          title="Transfer ownership before leaving the company."
+                          className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 text-xs font-bold cursor-not-allowed"
                         >
                           Leave Company
                         </button>
@@ -540,159 +505,51 @@ export default function RecruiterProfile() {
                 </section>
               </div>
             ) : (
-              /* ════════════════════════════════════════════════════════════════ */
-              /* NO COMPANY ASSOCIATED VIEW                                      */
-              /* ════════════════════════════════════════════════════════════════ */
-              <section className="bg-white rounded-2xl border border-[#f7d6d6] p-6 sm:p-8 shadow-sm space-y-6">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-[#fdeaea] border border-[#f7d6d6] text-rose-600 flex items-center justify-center shrink-0">
-                      <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                      </svg>
-                    </div>
-                    <div>
-                      <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                        Connect to a Company
-                      </h2>
-                      <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-xl">
-                        You are not currently linked to any company. Create a new company profile for your organization or join an existing company on NexHire.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Two Options: Create a New Company / Join to an Existing Company */}
-                  <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleCreateNewCompany}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                      </svg>
-                      <span>Create a New Company</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowJoinSearch((prev) => !prev)}
-                      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                        showJoinSearch
-                          ? 'bg-rose-100 border-rose-300 text-rose-800'
-                          : 'bg-[#fdeaea] hover:bg-rose-100 border-[#f7d6d6] text-rose-700'
-                      }`}
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                      </svg>
-                      <span>Join to an Existing Company</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Small Search Input Bar + Dropdown (Appears on clicking Join to an Existing Company) */}
-                {showJoinSearch && (
-                  <div className="pt-5 border-t border-[#f7d6d6]">
-                    <div className="max-w-lg space-y-2.5">
-                      <label className="text-xs font-bold text-slate-700 block">
-                        Find your company
-                      </label>
-
-                      {/* Small Search Input Bar */}
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                          <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                          </svg>
-                        </div>
-                        <input
-                          type="text"
-                          value={companySearchQuery}
-                          onChange={(e) => setCompanySearchQuery(e.target.value)}
-                          placeholder="Search company by name..."
-                          className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm text-slate-800 bg-[#fff9f9] border border-[#f7d6d6] rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 transition"
-                        />
-                        {companySearchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setCompanySearchQuery('')}
-                            className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-rose-600 cursor-pointer"
-                            title="Clear search"
-                          >
-                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Small Dropdown of Matching Companies */}
-                      <div className="bg-white border border-[#f7d6d6] rounded-xl shadow-md overflow-hidden">
-                        <div className="px-3.5 py-2 bg-[#fff9f9] border-b border-[#f7d6d6] flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Matching Companies
-                          </span>
-                          <span className="text-[10px] font-bold text-rose-600">
-                            {filteredCompanies.length} {filteredCompanies.length === 1 ? 'result' : 'results'}
-                          </span>
-                        </div>
-
-                        <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
-                          {filteredCompanies.length === 0 ? (
-                            <div className="px-4 py-6 text-center text-xs text-slate-400">
-                              No companies found matching &quot;{companySearchQuery}&quot;
-                            </div>
-                          ) : (
-                            filteredCompanies.map((item) => (
-                              <div
-                                key={item._id}
-                                className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-rose-50/40 transition"
-                              >
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <div className="w-9 h-9 rounded-lg bg-[#fdeaea] border border-[#f7d6d6] text-rose-700 font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
-                                    {item.logo ? (
-                                      <img
-                                        src={item.logo}
-                                        alt={item.name}
-                                        className="w-full h-full object-cover"
-                                      />
-                                    ) : (
-                                      <span>{item.name.slice(0, 2).toUpperCase()}</span>
-                                    )}
-                                  </div>
-
-                                  <div className="min-w-0">
-                                    <h4 className="text-xs font-bold text-slate-900 truncate">
-                                      {item.name}
-                                    </h4>
-                                    <p className="text-[11px] text-slate-500 truncate">
-                                      {item.industry || 'Organization'}
-                                      {item.website ? ` • ${item.website}` : ''}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleJoinCompanySelect(item)}
-                                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition shrink-0 cursor-pointer"
-                                >
-                                  Join
-                                </button>
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+              <section className="rounded-2xl border border-[#f7d6d6] bg-white p-6 shadow-sm sm:p-8">
+                <h2 className="text-lg font-extrabold text-slate-900">Connect to a company</h2>
+                <p className="mt-2 text-sm text-slate-600">
+                  Create a company or join an existing one to set up your recruiter workspace.
+                </p>
+                <Link
+                  to="/recruiter/profile-setup"
+                  className="mt-5 inline-flex rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700"
+                >
+                  Set up company
+                </Link>
               </section>
             )}
           </>
         )}
       </div>
+      {showDeleteWarning && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-account-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 id="delete-account-title" className="text-xl font-extrabold text-slate-900">Delete your account?</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              This permanently deletes your NexHire account. This action cannot be undone.
+            </p>
+            {deleteError && <p role="alert" className="mt-3 text-sm text-rose-700">{deleteError}</p>}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setShowDeleteWarning(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={onDeleteAccount}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deleting ? 'Deleting…' : 'Delete Account'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   )
 }

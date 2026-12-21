@@ -1,7 +1,25 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import api, { asyncHandler } from '../api/axios'
 import { SetAccessToken } from '../api/memory.tokenStore.js'
+
+// Choose the page to open after login.
+async function getUserDestination(user) {
+  if (user.role === 'Recruiter') {
+    const response = await asyncHandler(() => api.get('/company/my-company'))
+    if (response.data.data) return '/recruiter/home'
+    return '/recruiter/profile-setup'
+  }
+
+  if (user.role === 'Candidate') {
+    const response = await asyncHandler(() => api.get('/candidate/get-profile'))
+    // The API returns null when the candidate has no profile.
+    if (response.data.data) return '/candidate/home'
+    return '/candidate/profile-setup'
+  }
+
+  throw new Error('Unknown account role.')
+}
 
 export default function Login() {
   const navigate = useNavigate()
@@ -11,10 +29,9 @@ export default function Login() {
     email: location.state?.verifiedEmail || '',
     password: '',
   })
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [isUnverified, setIsUnverified] = useState(false)
-  const [user, setUser] = useState(null)
 
   const handleInputChange = (e) => {
     const { name, value } = e.target
@@ -25,37 +42,28 @@ export default function Login() {
 
   useEffect(() => {
     let isMounted = true
-    const fetchCurrUser = asyncHandler(async function () {
-      setLoading(true)
-      const res = await api.get('/user/get-curr-user')
-
-      if (isMounted && res?.data?.data?.user) {
-        const currentUser = res.data.data.user
-        setUser(currentUser)
-
-        if (currentUser.role === 'Candidate') {
-          navigate('/candidate/home')
-        } else if (currentUser.role === 'Recruiter') {
-          navigate('/recruiter/home')
+    const fetchCurrUser = async () => {
+      try {
+        const res = await asyncHandler(() => api.get('/user/get-curr-user'))
+        const currentUser = res?.data?.data?.user
+        if (isMounted && currentUser) {
+          const destination = await getUserDestination(currentUser)
+          if (isMounted) navigate(destination, { replace: true, state: { fullName: currentUser.name } })
         }
+      } catch (err) {
+        if (isMounted && err?.response?.status !== 401) {
+          setError('Could not check your current session. Please try signing in again.')
+        }
+      } finally {
+        if (isMounted) setLoading(false)
       }
-    })
-  
-    try {
+    }
     fetchCurrUser()
-    }
-    catch {
-      if (isMounted) setLoading(false)
-      navigate("/")
-    }
-    finally {
-      setLoading(false)
-    }
 
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [navigate])
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault()
@@ -86,15 +94,8 @@ export default function Login() {
         if (accessToken) {
           SetAccessToken(accessToken)//save token to memory
         }
-        // Role-based redirection
-        if (user?.role === 'Candidate') {
-          navigate('/candidate/home')
-        } else if (user?.role === 'Recruiter') {
-          navigate('/recruiter/home')
-        } else {
-          // Default fallback
-          navigate('/')
-        }
+        const destination = await getUserDestination(user)
+        navigate(destination, { replace: true, state: { fullName: user.name } })
       }
     } catch (err) {
       console.error('Login error:', err)

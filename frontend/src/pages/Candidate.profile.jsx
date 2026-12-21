@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api, { asyncHandler } from '../api/axios.js';
+import UpdateAccount from '../components/UpdateAccount.jsx';
 
 function CandidateProfile() {
   const navigate = useNavigate();
@@ -13,6 +14,7 @@ function CandidateProfile() {
   const [interviews, setInterviews] = useState([])
   const [interviewsAttended, setInterviewsAttended] = useState(interviews.length);
   const [loading, setLoading] = useState(true);
+  const [deleteWarning, setDeleteWarning] = useState(true)
   const [err, setErr] = useState(null);
 
   // Edit / Setup Modal State
@@ -200,6 +202,18 @@ function CandidateProfile() {
     }
   };
 
+  const onDeleteProfile = async () => {
+    try {
+      await asyncHandler(async function () {
+        await api.delete("/user/delete")
+        await api.delete(`/candidate/delete-profile/${candidateDetails._id}`)
+        navigate("/register")
+      })
+    } catch (error) {
+      console.log("could not delete account")
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#fdeaea] px-4 sm:px-8 lg:px-12 py-8">
       <div className="max-w-5xl mx-auto space-y-6">
@@ -332,6 +346,8 @@ function CandidateProfile() {
                 </div>
               </div>
             </div>
+
+            {user?._id && <UpdateAccount user={user} onUpdated={setUser} />}
 
             {/* Quick Metrics Bar */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">

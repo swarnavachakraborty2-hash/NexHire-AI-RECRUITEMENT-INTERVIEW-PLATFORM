@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api, { asyncHandler } from '../api/axios.js';
 import UpdateAccount from '../components/UpdateAccount.jsx';
+import { ClearAccessToken } from '../api/memory.tokenStore.js';
 
 function CandidateProfile() {
   const navigate = useNavigate();
@@ -14,7 +15,10 @@ function CandidateProfile() {
   const [interviews, setInterviews] = useState([])
   const [interviewsAttended, setInterviewsAttended] = useState(interviews.length);
   const [loading, setLoading] = useState(true);
-  const [deleteWarning, setDeleteWarning] = useState(true)
+  const [showUpdateAccount, setShowUpdateAccount] = useState(false);
+  const [deleteWarning, setDeleteWarning] = useState(false)
+  const [deletingAccount, setDeletingAccount] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [err, setErr] = useState(null);
 
   // Edit / Setup Modal State
@@ -203,14 +207,25 @@ function CandidateProfile() {
   };
 
   const onDeleteProfile = async () => {
+    if (deletingAccount) return
+    setDeletingAccount(true)
+    setDeleteError('')
     try {
-      await asyncHandler(async function () {
-        await api.delete("/user/delete")
-        await api.delete(`/candidate/delete-profile/${candidateDetails._id}`)
-        navigate("/register")
-      })
+      if (candidateDetails?._id) {
+        await asyncHandler(() => api.delete(`/candidate/delete-profile/${candidateDetails._id}`))
+        setCandidateDetails(null)
+      }
+      await asyncHandler(() => api.delete('/user/delete'))
+      try {
+        await api.get('/user/logout')
+      } catch {
+        // The deleted account may no longer be available to logout.
+      }
+      ClearAccessToken()
+      navigate('/register', { replace: true })
     } catch (error) {
-      console.log("could not delete account")
+      setDeleteError(error?.response?.data?.message || 'Could not delete your account.')
+      setDeletingAccount(false)
     }
   }
 
@@ -228,7 +243,7 @@ function CandidateProfile() {
             <span className="text-rose-600 font-semibold">Candidate Profile</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => navigate(-1)}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-[#f7d6d6] hover:bg-[#fdeaea] hover:text-rose-600 transition shadow-xs cursor-pointer"
@@ -237,6 +252,27 @@ function CandidateProfile() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
               </svg>
               <span>Back</span>
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={showUpdateAccount}
+              aria-controls="update-account"
+              onClick={() => setShowUpdateAccount((visible) => !visible)}
+              className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+            >
+              {showUpdateAccount ? 'Close Account Form' : 'Update Account'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError('')
+                setDeleteWarning(true)
+              }}
+              className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
+            >
+              Delete Account
             </button>
 
             <button
@@ -347,7 +383,7 @@ function CandidateProfile() {
               </div>
             </div>
 
-            {user?._id && <UpdateAccount user={user} onUpdated={setUser} />}
+            {showUpdateAccount && user?._id && <UpdateAccount user={user} onUpdated={setUser} />}
 
             {/* Quick Metrics Bar */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -808,6 +844,35 @@ function CandidateProfile() {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {deleteWarning && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-account-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 id="delete-account-title" className="text-xl font-extrabold text-slate-900">Delete your account?</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Your account and candidate profile will be permanently deleted. This cannot be undone.
+            </p>
+            {deleteError && <p role="alert" className="mt-3 text-sm text-rose-700">{deleteError}</p>}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteWarning(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={onDeleteProfile}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deletingAccount ? 'Deleting…' : 'Delete Account'}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </main>

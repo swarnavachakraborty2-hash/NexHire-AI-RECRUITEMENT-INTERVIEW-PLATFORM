@@ -1,30 +1,22 @@
 import asyncHandler from "../utils/asyncHandler.js";
-import userModel from "../models/user.model.js";
 import otpModel from "../models/otp.model.js";
 import apiError from "../utils/apiError.js";
 import apiResponse from "../utils/apiResponse.js";
 import uploadFile from "../utils/cloudinary.js";
 import sendEmail from '../services/email.service.js'
-import jobModel from "../models/job.model.js"
-import asyncHandler from "../utils/asyncHandler.js";
-import apiResponse from "../utils/apiResponse.js"
-import apiError from "../utils/apiError.js";
-import jobService from "../services/job.service.js"
+import jobModel from "../models/job.model.js";
 import applicationModel from "../models/application.model.js";
 import candidateModel from "../models/candidate.model.js"
-import mongoose from "mongoose";
 import companyMemberModel from "../models/companyMember.model.js";
 import notificationModel from "../models/notification.model.js"
 import userModel from "../models/user.model.js";
 import companyModel from "../models/company.model.js";
-import sendEmail from "../services/email.service.js";
 import { generateOtp, generateHTMLotp } from "../utils/otp.js"
 import interviewQuestionModel from "../models/interviewQuestion.model.js"
 import interviewModel from "../models/interview.model.js";
 import interviewSessionModel from "../models/interviewSession.model.js";
 import answerModel from "../models/answer.model.js";
 import evaluationModel from "../models/evaluation.model.js";
-import userModel from "../models/user.model.js";
 import jwt from "jsonwebtoken";
 
 
@@ -302,38 +294,102 @@ const updateAccount = asyncHandler(async function (req, res) {
 });
 
 
+
 const deleteAccount = asyncHandler(async function (req, res) {
-    const userId = req.user._id
-
+    const userId = req.user?._id
     if (!userId) {
-        throw new apiError(400, "user id is required")
+        throw new apiError(401, "user is not logged in")
     }
 
-    const user = await userModel.findByIdAndDelete(userId)
-    await notificationModel.deleteMany({ recipientId: userId })
-    if (user.role === 'Candidate') {
-        await applicationModel.deleteMany({ candidateId: userId })
-        const interviews = await interviewModel.find({ candidateId: userId })
-        for (let i = 0; i <= interviews.length; i++) {
-            await interviewModel.findByIdAndDelete(interviews[i]._id)
-            await interviewQuestionModel.deleteMany({ interviewId: interviews[i]._id })
-        }
-        await answerModel.deleteMany({ candidateId: userId })
-        await evaluationModel.deleteMany({ candidateId: userId })
-        await interviewSessionModel.deleteMany({ candidateId: userId })
-    }
-    else {
-        const member = await companyMemberModel.findOne({ userId })
-        if (member.role === 'owner') {
-            await companyModel.findByIdAndDelete(member.companyId)
-        }
-        await companyMemberModel.findByIdAndDelete(member._id)
-        await jobModel.deleteMany({ postedBy: userId })
-    }
-
+    const user = await userModel.findById(userId)
     if (!user) {
-        throw new apiError(400, "account does'nt exist")
+        throw new apiError(404, "account does not exist")
     }
+
+    const memberships = await companyMemberModel.find({ userId }).select("companyId role")
+    const ownedCompanyIds = memberships
+        .filter((membership) => membership.role === "owner")
+        .map((membership) => membership.companyId)
+
+    let recruiterIds = [userId]
+    if (ownedCompanyIds.length) {
+        const companyMembers = await companyMemberModel
+            .find({ companyId: { $in: ownedCompanyIds } })
+            .select("userId")
+        recruiterIds = [
+            ...new Map(
+                [userId, ...companyMembers.map((member) => member.userId)]
+                    .map((id) => [id.toString(), id])
+            ).values()
+        ]
+    }
+
+    const jobs = user.role === "Recruiter"
+        ? await jobModel.find({ postedBy: { $in: recruiterIds } }).select("_id")
+        : []
+    const jobIds = jobs.map((job) => job._id)
+
+    const interviewConditions = [{ candidateId: userId }]
+    if (jobIds.length) interviewConditions.push({ jobId: { $in: jobIds } })
+    if (ownedCompanyIds.length) interviewConditions.push({ companyId: { $in: ownedCompanyIds } })
+    const interviews = await interviewModel.find({ $or: interviewConditions }).select("_id")
+    const interviewIds = interviews.map((interview) => interview._id)
+
+    const sessionConditions = [{ candidateId: userId }]
+    if (interviewIds.length) sessionConditions.push({ interviewId: { $in: interviewIds } })
+    const sessions = await interviewSessionModel
+        .find({ $or: sessionConditions })
+        .select("_id")
+    const sessionIds = sessions.map((session) => session._id)
+
+    const questions = interviewIds.length
+        ? await interviewQuestionModel.find({ interviewId: { $in: interviewIds } }).select("_id")
+        : []
+    const questionIds = questions.map((question) => question._id)
+
+    const answerConditions = [{ candidateId: userId }]
+    if (sessionIds.length) answerConditions.push({ sessionId: { $in: sessionIds } })
+    if (questionIds.length) answerConditions.push({ questionId: { $in: questionIds } })
+
+    const evaluationConditions = [{ candidateId: userId }]
+    if (sessionIds.length) evaluationConditions.push({ sessionId: { $in: sessionIds } })
+    if (interviewIds.length) evaluationConditions.push({ interviewId: { $in: interviewIds } })
+
+    await answerModel.deleteMany({ $or: answerConditions })
+    await evaluationModel.deleteMany({ $or: evaluationConditions })
+    if (sessionIds.length) {
+        await interviewSessionModel.deleteMany({ _id: { $in: sessionIds } })
+    }
+    if (questionIds.length) {
+        await interviewQuestionModel.deleteMany({ _id: { $in: questionIds } })
+    }
+    if (interviewIds.length) {
+        await interviewModel.deleteMany({ _id: { $in: interviewIds } })
+    }
+
+    const applicationConditions = [{ candidateId: userId }]
+    if (jobIds.length) applicationConditions.push({ jobId: { $in: jobIds } })
+    if (ownedCompanyIds.length) applicationConditions.push({ companyId: { $in: ownedCompanyIds } })
+    await applicationModel.deleteMany({ $or: applicationConditions })
+
+    if (jobIds.length) {
+        await jobModel.deleteMany({ _id: { $in: jobIds } })
+    }
+    await candidateModel.deleteMany({ userId })
+    await notificationModel.deleteMany({ recipientId: userId })
+    await otpModel.deleteMany({ user: userId })
+
+    if (ownedCompanyIds.length) {
+        await companyModel.deleteMany({ _id: { $in: ownedCompanyIds } })
+    }
+    await companyMemberModel.deleteMany({
+        $or: [
+            { userId },
+            ...(ownedCompanyIds.length ? [{ companyId: { $in: ownedCompanyIds } }] : [])
+        ]
+    })
+
+    await userModel.findByIdAndDelete(userId)
 
     res.clearCookie("refreshToken", options)
     return res.status(200).json(

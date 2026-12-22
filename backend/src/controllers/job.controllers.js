@@ -1,5 +1,5 @@
 import jobModel from "../models/job.model.js"
-import asyncHandler from "../utils/asyncHandler.js";
+import asyncHandler from "../utils/asynchandler.js";
 import apiResponse from "../utils/apiResponse.js"
 import apiError from "../utils/apiError.js";
 import jobService from "../services/job.service.js"

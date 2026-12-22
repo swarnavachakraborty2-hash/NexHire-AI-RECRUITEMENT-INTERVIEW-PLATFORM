@@ -5,7 +5,26 @@ import apiError from "../utils/apiError.js";
 import apiResponse from "../utils/apiResponse.js";
 import uploadFile from "../utils/cloudinary.js";
 import sendEmail from '../services/email.service.js'
+import jobModel from "../models/job.model.js"
+import asyncHandler from "../utils/asyncHandler.js";
+import apiResponse from "../utils/apiResponse.js"
+import apiError from "../utils/apiError.js";
+import jobService from "../services/job.service.js"
+import applicationModel from "../models/application.model.js";
+import candidateModel from "../models/candidate.model.js"
+import mongoose from "mongoose";
+import companyMemberModel from "../models/companyMember.model.js";
+import notificationModel from "../models/notification.model.js"
+import userModel from "../models/user.model.js";
+import companyModel from "../models/company.model.js";
+import sendEmail from "../services/email.service.js";
 import { generateOtp, generateHTMLotp } from "../utils/otp.js"
+import interviewQuestionModel from "../models/interviewQuestion.model.js"
+import interviewModel from "../models/interview.model.js";
+import interviewSessionModel from "../models/interviewSession.model.js";
+import answerModel from "../models/answer.model.js";
+import evaluationModel from "../models/evaluation.model.js";
+import userModel from "../models/user.model.js";
 import jwt from "jsonwebtoken";
 
 
@@ -282,6 +301,7 @@ const updateAccount = asyncHandler(async function (req, res) {
     );
 });
 
+
 const deleteAccount = asyncHandler(async function (req, res) {
     const userId = req.user._id
 
@@ -290,15 +310,36 @@ const deleteAccount = asyncHandler(async function (req, res) {
     }
 
     const user = await userModel.findByIdAndDelete(userId)
+    await notificationModel.deleteMany({ recipientId: userId })
+    if (user.role === 'Candidate') {
+        await applicationModel.deleteMany({ candidateId: userId })
+        const interviews = await interviewModel.find({ candidateId: userId })
+        for (let i = 0; i <= interviews.length; i++) {
+            await interviewModel.findByIdAndDelete(interviews[i]._id)
+            await interviewQuestionModel.deleteMany({ interviewId: interviews[i]._id })
+        }
+        await answerModel.deleteMany({ candidateId: userId })
+        await evaluationModel.deleteMany({ candidateId: userId })
+        await interviewSessionModel.deleteMany({ candidateId: userId })
+    }
+    else {
+        const member = await companyMemberModel.findOne({ userId })
+        if (member.role === 'owner') {
+            await companyModel.findByIdAndDelete(member.companyId)
+        }
+        await companyMemberModel.findByIdAndDelete(member._id)
+        await jobModel.deleteMany({ postedBy: userId })
+    }
 
     if (!user) {
         throw new apiError(400, "account does'nt exist")
     }
 
+    res.clearCookie("refreshToken", options)
     return res.status(200).json(
         new apiResponse(200, "account deleted successfully")
     )
-
 })
+
 
 export default { Register, DefaultLogin, verifyOtp, getCurrUser, refreshToken, logout, updateAccount, deleteAccount }

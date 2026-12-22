@@ -13,7 +13,7 @@ const companyMemberSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ["owner", "recruiter", "member"],
+        enum: ["owner", "recruiter"],
         default: "recruiter"
     },
     designation: {

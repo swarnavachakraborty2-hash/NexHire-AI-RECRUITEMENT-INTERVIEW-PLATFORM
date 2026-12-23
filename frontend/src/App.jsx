@@ -20,6 +20,7 @@ import CandidatePracticeResult from './pages/Candidate.practice.result'
 import RecruiterCandidateInterviews from './pages/Recruiter.candidate.interviews'
 import RecruiterCandidateReport from './pages/Recruiter.candidate.report'
 import JobInterviewSession from './pages/Job.interview.session'
+import Privacy from './pages/Privacy'
 
 function App() {
   return (
@@ -29,6 +30,7 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/" element={<Login />} />
         <Route path="/verify-otp" element={<VerifyOtp />} />
+        <Route path="/privacy" element={<Privacy />} />
 
         {/* Recruiter Portal */}
         <Route path="/recruiter/home" element={<RecruiterHome />} />

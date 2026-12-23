@@ -223,6 +223,11 @@ export default function Login() {
               Create an account
             </Link>
           </div>
+          <div className="mt-4 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+            <Link to="/privacy" className="font-semibold text-slate-600 underline underline-offset-2 hover:text-rose-700">
+              Privacy Policy
+            </Link>
+          </div>
         </div>
       </div>
     </div>

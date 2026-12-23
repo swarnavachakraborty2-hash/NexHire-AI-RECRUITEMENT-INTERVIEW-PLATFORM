@@ -254,6 +254,7 @@ export default function CandidateApplications() {
             {filteredApplications.map((app) => {
               const job = app.jobId || {};
               const company = app.companyId || {};
+              const jobUnavailable = !job._id;
               const isWithdrawing = withdrawingId === app._id;
 
               return (
@@ -275,13 +276,13 @@ export default function CandidateApplications() {
                     <div className="min-w-0 flex-1">
                       <h2
                         onClick={() => job._id && navigate(`/candidate/job/${job._id}`)}
-                        className="font-bold text-sm text-slate-900 hover:text-rose-600 cursor-pointer truncate transition leading-snug"
-                        title={job.title}
+                        className={`font-bold text-sm text-slate-900 truncate leading-snug ${jobUnavailable ? '' : 'hover:text-rose-600 cursor-pointer transition'}`}
+                        title={job.title || 'Job posting no longer available'}
                       >
-                        {job.title || 'Role Title'}
+                        {job.title || 'Job posting no longer available'}
                       </h2>
                       <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5 truncate">
-                        <span className="font-semibold text-slate-700 truncate">{company.name || 'Company'}</span>
+                        <span className="font-semibold text-slate-700 truncate">{company.name || 'Company unavailable'}</span>
                         {job.location && (
                           <>
                             <span>•</span>
@@ -295,6 +296,11 @@ export default function CandidateApplications() {
                             {job.salary}
                           </span>
                         </div>
+                      )}
+                      {jobUnavailable && (
+                        <p className="mt-1 text-[11px] font-medium text-slate-500">
+                          This job posting was removed by the recruiter.
+                        </p>
                       )}
                     </div>
                   </div>
@@ -328,20 +334,26 @@ export default function CandidateApplications() {
 
                   {/* Actions */}
                   <div className="col-span-2 flex items-center md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
-                    <button
-                      onClick={() => job._id && navigate(`/candidate/job/${job._id}`)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-[#f7d6d6] hover:bg-[#fdeaea] hover:text-rose-600 transition shadow-xs cursor-pointer"
-                    >
-                      View Role
-                    </button>
-                    <button
-                      onClick={() => handleWithdraw(job._id, app._id)}
-                      disabled={isWithdrawing}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition cursor-pointer"
-                      title="Withdraw application"
-                    >
-                      {isWithdrawing ? 'Withdrawing...' : 'Withdraw'}
-                    </button>
+                    {jobUnavailable ? (
+                      <span className="text-xs text-slate-400">No actions available</span>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => navigate(`/candidate/job/${job._id}`)}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-[#f7d6d6] hover:bg-[#fdeaea] hover:text-rose-600 transition shadow-xs cursor-pointer"
+                        >
+                          View Role
+                        </button>
+                        <button
+                          onClick={() => handleWithdraw(job._id, app._id)}
+                          disabled={isWithdrawing}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition cursor-pointer"
+                          title="Withdraw application"
+                        >
+                          {isWithdrawing ? 'Withdrawing...' : 'Withdraw'}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
